@@ -1335,7 +1335,7 @@ html[data-theme="dark"] body:before
   color:var(--ds-muted)
 }
 /* ============ DARK APP SHELL ============ */
-body.ds-shell
+body.ds-shell,body.ds-shell #appShell,body.ds-shell .dashboard
 {
   background:var(--ds-bg)
 }
@@ -1622,6 +1622,321 @@ body.ds-shell :focus-visible,.ds-drawer :focus-visible,.ds-bottomnav button:focu
   body.ds-shell .dashboard
   {
     padding-bottom:calc(96px + env(safe-area-inset-bottom))
+  }
+}
+/* ============ DARK HOME DASHBOARD ============ */
+.ds-home-hero
+{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:16px;
+  margin-bottom:24px
+}
+.ds-eyebrow
+{
+  margin:0 0 8px;
+  color:var(--ds-primary);
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.14em;
+  text-transform:uppercase
+}
+.ds-home-hero h1
+{
+  margin:0 0 8px;
+  color:var(--ds-text);
+  font-size:28px;
+  line-height:1.2
+}
+.ds-hero-line
+{
+  margin:0;
+  max-width:52ch;
+  color:var(--ds-muted);
+  font-size:15px
+}
+.ds-hero-btn
+{
+  min-height:48px;
+  padding:0 20px;
+  font-size:15px
+}
+.ds-stats
+{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+  margin-bottom:24px
+}
+.ds-stat
+{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:14px 16px;
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius)
+}
+.ds-stat-top
+{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--ds-muted);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase
+}
+.ds-dot
+{
+  flex:none;
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:var(--ds-faint)
+}
+.ds-dot.pending
+{
+  background:var(--ds-warn)
+}
+.ds-dot.progress
+{
+  background:var(--ds-info)
+}
+.ds-dot.resolved
+{
+  background:var(--ds-success)
+}
+.ds-num
+{
+  color:var(--ds-text);
+  font-size:34px;
+  font-weight:800;
+  line-height:1.1;
+  letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums
+}
+.ds-panel
+{
+  padding:18px 16px;
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius)
+}
+.ds-panel-head
+{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:12px
+}
+.ds-panel-head h2
+{
+  margin:0;
+  color:var(--ds-text);
+  font-size:17px
+}
+.ds-link
+{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:44px;
+  padding:0 6px;
+  border:0;
+  border-radius:var(--ds-radius-sm);
+  background:none;
+  color:var(--ds-primary);
+  font-family:inherit;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer
+}
+.ds-link:hover
+{
+  text-decoration:underline
+}
+/* Recent complaint cards (dark) */
+body.ds-shell #recentComplaints .complaint
+{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-areas:"icon main chevron" "icon status chevron";
+  align-items:center;
+  gap:4px 10px;
+  margin:0 0 10px;
+  padding:12px 14px;
+  background:var(--ds-raised);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  cursor:pointer
+}
+body.ds-shell #recentComplaints .complaint:last-child
+{
+  margin-bottom:0
+}
+body.ds-shell #recentComplaints .complaint:hover,body.ds-shell #recentComplaints .complaint:focus-visible
+{
+  border-color:var(--ds-primary)
+}
+body.ds-shell #recentComplaints .complaint .cicon
+{
+  grid-area:icon
+}
+body.ds-shell #recentComplaints .complaint main
+{
+  grid-area:main;
+  min-width:0
+}
+body.ds-shell #recentComplaints .complaint .status
+{
+  grid-area:status;
+  justify-self:start
+}
+body.ds-shell #recentComplaints .complaint .ds-chevron
+{
+  grid-area:chevron
+}
+body.ds-shell #recentComplaints .complaint b
+{
+  display:block;
+  color:var(--ds-text);
+  font-size:14px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis
+}
+body.ds-shell #recentComplaints .complaint main span
+{
+  display:block;
+  color:var(--ds-muted);
+  font-size:12px;
+  line-height:1.45
+}
+body.ds-shell #recentComplaints .complaint .status
+{
+  white-space:nowrap;
+  margin-top:4px
+}
+body.ds-shell #recentComplaints .complaint .cicon
+{
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border)
+}
+.ds-chevron
+{
+  display:grid;
+  place-items:center;
+  min-width:28px;
+  min-height:44px;
+  color:var(--ds-muted);
+  font-size:22px;
+  line-height:1
+}
+body.ds-shell #recentComplaints .complaint:hover .ds-chevron
+{
+  color:var(--ds-primary)
+}
+/* Status pills on the dark shell */
+body.ds-shell .status
+{
+  padding:4px 10px;
+  border:1px solid var(--ds-border);
+  border-radius:999px;
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:11px;
+  font-weight:800
+}
+body.ds-shell .status.pending
+{
+  color:var(--ds-warn);
+  border-color:color-mix(in srgb,var(--ds-warn) 40%,transparent);
+  background:color-mix(in srgb,var(--ds-warn) 14%,transparent)
+}
+body.ds-shell .status.progress
+{
+  color:var(--ds-info);
+  border-color:color-mix(in srgb,var(--ds-info) 40%,transparent);
+  background:color-mix(in srgb,var(--ds-info) 14%,transparent)
+}
+body.ds-shell .status.resolved
+{
+  color:var(--ds-success);
+  border-color:color-mix(in srgb,var(--ds-success) 40%,transparent);
+  background:color-mix(in srgb,var(--ds-success) 14%,transparent)
+}
+/* Empty state and loading skeleton */
+.ds-empty
+{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  padding:24px 12px 8px;
+  text-align:center
+}
+.ds-empty-icon
+{
+  display:grid;
+  place-items:center;
+  width:52px;
+  height:52px;
+  border-radius:50%;
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  font-size:24px
+}
+.ds-empty p
+{
+  margin:0;
+  color:var(--ds-muted);
+  font-size:14px
+}
+.ds-skeleton
+{
+  display:flex;
+  flex-direction:column;
+  gap:10px
+}
+.ds-skeleton span
+{
+  display:block;
+  height:64px;
+  border-radius:var(--ds-radius);
+  background:var(--ds-raised);
+  animation:dsPulse 1.2s ease-in-out infinite
+}
+.ds-skeleton span:nth-child(2)
+{
+  animation-delay:.15s
+}
+.ds-skeleton span:nth-child(3)
+{
+  animation-delay:.3s
+}
+@keyframes dsPulse
+{
+  0%,100%
+  {
+    opacity:.45
+  }
+  50%
+  {
+    opacity:1
+  }
+}
+@media(min-width:901px)
+{
+  .ds-stats
+  {
+    grid-template-columns:repeat(4,1fr);
+    gap:16px
   }
 }
   </style>
@@ -3169,228 +3484,84 @@ body:not(.officer-mode) #officerSectionBtn
    <main class="dashboard">
     <!-- ==================== 4. CITIZEN DASHBOARD ==================== -->
     <section class="page active" id="home">
-     <div class="hero">
+     <div class="ds-home-hero">
       <div>
-       <div class="eyebrow">
+       <p class="ds-eyebrow">
         Citizen dashboard
-       </div>
-       <h1>
-        <span class="en">
-         Good morning, Citizen
-        </span>
-        <span class="hi">
-         नमस्कार, नागरिक
-        </span>
-        👋
+       </p>
+       <h1 id="dsGreeting">
+        Good morning, Citizen 👋
        </h1>
-       <p>
+       <p class="ds-hero-line">
         Track civic issues, submit new complaints and stay updated with municipal services.
        </p>
       </div>
-      <button class="primary" data-page="new">
+      <button class="ds-btn ds-btn--primary ds-hero-btn" data-page="new" type="button">
        ＋ Register Complaint
       </button>
      </div>
-     <div class="stats citizen-overview-stats">
-      <div class="card stat">
-       <label>
-        Total Complaints
-       </label>
-       <strong class="counter" data-n="18">
+     <!-- Real counts from GET /api/complaints, set by JavaScript 03b. -->
+     <div class="ds-stats citizen-overview-stats">
+      <div class="ds-stat">
+       <span class="ds-stat-top">
+        <i class="ds-dot">
+        </i>
+        Total
+       </span>
+       <strong class="counter ds-num" data-n="0">
         0
        </strong>
-       <span class="trend">
-        ↑ 3 this month
-       </span>
       </div>
-      <div class="card stat">
-       <label>
+      <div class="ds-stat">
+       <span class="ds-stat-top">
+        <i class="ds-dot pending">
+        </i>
         Pending
-       </label>
-       <strong class="counter" data-n="5">
+       </span>
+       <strong class="counter ds-num" data-n="0">
         0
        </strong>
-       <span class="trend">
-        Needs attention
-       </span>
       </div>
-      <div class="card stat">
-       <label>
+      <div class="ds-stat">
+       <span class="ds-stat-top">
+        <i class="ds-dot progress">
+        </i>
         In Progress
-       </label>
-       <strong class="counter" data-n="7">
+       </span>
+       <strong class="counter ds-num" data-n="0">
         0
        </strong>
-       <span class="trend">
-        Officers assigned
-       </span>
       </div>
-      <div class="card stat">
-       <label>
+      <div class="ds-stat">
+       <span class="ds-stat-top">
+        <i class="ds-dot resolved">
+        </i>
         Resolved
-       </label>
-       <strong class="counter" data-n="6">
+       </span>
+       <strong class="counter ds-num" data-n="0">
         0
        </strong>
-       <span class="trend">
-        ↑ 88% satisfaction
-       </span>
       </div>
      </div>
-     <div class="card section user-helpline-card">
-      <h3>
-       📞 Municipal Helplines
-      </h3>
-      <p class="user-helpline-intro">
-       Need help with a civic issue? Call the relevant municipal support number.
-      </p>
-      <div class="call-list">
-       <div class="call-number">
-        <div>
-         <span>
-          General Civic Complaints
-         </span>
-         <b>
-          1800-000-0001
-         </b>
-        </div>
-        <a class="call-btn" href="tel:18000000001">
-         ☎ Call
-        </a>
-       </div>
-       <div class="call-number">
-        <div>
-         <span>
-          Sanitation &amp; Garbage
-         </span>
-         <b>
-          1800-000-0002
-         </b>
-        </div>
-        <a class="call-btn" href="tel:18000000002">
-         ☎ Call
-        </a>
-       </div>
-       <div class="call-number">
-        <div>
-         <span>
-          Water / Drainage
-         </span>
-         <b>
-          1800-000-0003
-         </b>
-        </div>
-        <a class="call-btn" href="tel:18000000003">
-         ☎ Call
-        </a>
-       </div>
-      </div>
-      <p class="demo-phone-note">
-       Demo numbers only — replace them with your official municipal helpline numbers before publishing.
-      </p>
-     </div>
-     <div class="grid2">
-      <div class="card section">
-       <h3>
+     <div class="ds-panel">
+      <div class="ds-panel-head">
+       <h2>
         Recent complaints
-       </h3>
-       <!-- Filled from GET /api/complaints by JavaScript 03b. -->
-       <div id="recentComplaints">
-        <p class="complaint-empty">
-         Loading your complaints…
-        </p>
-       </div>
-       <button class="primary" data-page="complaints" style="margin-top:12px;background:#edf6fc;color:#0b67b2;box-shadow:none">
-        View all complaints →
+       </h2>
+       <button class="ds-link" data-page="complaints" type="button">
+        View all →
        </button>
       </div>
-      <div class="card section">
-       <h3>
-        Live Civic Status
-       </h3>
-       <div class="live-list">
-        <div class="live-row">
-         <span>
-          <i class="dot red">
-          </i>
-          🗑️ Garbage
-         </span>
-         <b>
-          24 Open
-         </b>
-        </div>
-        <div class="live-row">
-         <span>
-          <i class="dot">
-          </i>
-          💡 Street Lights
-         </span>
-         <b>
-          12 Open
-         </b>
-        </div>
-        <div class="live-row">
-         <span>
-          <i class="dot green">
-          </i>
-          🚰 Water Supply
-         </span>
-         <b>
-          8 Open
-         </b>
-        </div>
-        <div class="live-row">
-         <span>
-          <i class="dot red">
-          </i>
-          🛣️ Roads
-         </span>
-         <b>
-          17 Open
-         </b>
-        </div>
-        <div class="live-row">
-         <span>
-          <i class="dot">
-          </i>
-          🚽 Drainage
-         </span>
-         <b>
-          11 Open
-         </b>
-        </div>
+      <!-- Filled from GET /api/complaints by JavaScript 03b. -->
+      <div id="recentComplaints">
+       <div aria-label="Loading complaints" class="ds-skeleton" role="status">
+        <span>
+        </span>
+        <span>
+        </span>
+        <span>
+        </span>
        </div>
-      </div>
-     </div>
-     <div class="card section" style="margin-top:16px">
-      <h3>
-       Quick services
-      </h3>
-      <div class="quick">
-       <button data-page="new">
-        <b>
-         📣 Report a problem
-        </b>
-        <span>
-         Road, garbage, water, lights and more
-        </span>
-       </button>
-       <button data-page="map">
-        <b>
-         📍 Complaints near me
-        </b>
-        <span>
-         Explore issues across wards
-        </span>
-       </button>
-       <button data-page="complaints">
-        <b>
-         🎫 Track complaint
-        </b>
-        <span>
-         Use your unique complaint ID
-        </span>
-       </button>
       </div>
      </div>
     </section>
@@ -6123,9 +6294,34 @@ const desc=document.getElementById('description');desc.addEventListener('input',
         ?'<button class="primary feedback-btn" style="'+ACTION_STYLE+'">Feedback</button>'
         :'<button class="edit-complaint-btn" style="'+ACTION_STYLE+'">Edit / Correction</button>';
     }
-    return '<div class="complaint"><div class="cicon">'+(ICONS[c.category]||'📄')+'</div>'
+    // The recent list is one big Track button, so it gets a chevron instead of actions.
+    const chevron=withActions?'':'<span class="ds-chevron" aria-hidden="true">›</span>';
+    return '<div class="complaint" data-code="'+esc(c.complaint_code||'')+'"><div class="cicon">'+(ICONS[c.category]||'📄')+'</div>'
       +'<main><b>'+esc(c.complaint_code||'Complaint')+'</b><span>'+parts.join(' • ')+'</span></main>'
-      +'<span class="status '+statusClass(status)+'">'+esc(status)+'</span>'+actions+'</div>';
+      +'<span class="status '+statusClass(status)+'">'+esc(status)+'</span>'+actions+chevron+'</div>';
+  }
+  function emptyRecentHtml(){
+    return '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📭</div>'
+      +'<p>No complaints yet. Your first one starts here.</p>'
+      +'<button class="ds-btn ds-btn--primary ds-empty-cta" type="button">＋ Register complaint</button></div>';
+  }
+  // A recent card opens Track for its complaint.
+  function wireRecentCards(box){
+    box.querySelectorAll('.complaint').forEach(card=>{
+      card.tabIndex=0;
+      card.setAttribute('role','button');
+      card.setAttribute('aria-label','Track complaint '+card.dataset.code);
+      const open=()=>{
+        document.getElementById('trackModal').classList.add('open');
+        window.showComplaintTrack(card.dataset.code);
+      };
+      card.addEventListener('click',open);
+      card.addEventListener('keydown',e=>{
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}
+      });
+    });
+    const cta=box.querySelector('.ds-empty-cta');
+    if(cta)cta.addEventListener('click',()=>page('new'));
   }
   function message(el,text){if(el)el.innerHTML='<p class="complaint-empty">'+esc(text)+'</p>';}
   function updateStats(list){
@@ -6152,7 +6348,10 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       lastList=list;
       if(mine)mine.innerHTML=list.length?list.map(c=>row(c,true)).join(''):'<p class="complaint-empty">You have no complaints yet.</p>';
       const latest=list.slice(0,3);
-      if(recent)recent.innerHTML=latest.length?latest.map(c=>row(c,false)).join(''):'<p class="complaint-empty">You have no complaints yet.</p>';
+      if(recent){
+        recent.innerHTML=latest.length?latest.map(c=>row(c,false)).join(''):emptyRecentHtml();
+        wireRecentCards(recent);
+      }
       updateStats(list);
     }catch(err){
       message(mine,err.message);
@@ -9951,9 +10150,29 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
       baseLaunch.apply(this,arguments);
       body.classList.toggle('ds-shell',role!=='officer');
       markActive('home');
+      const greeting=document.getElementById('dsGreeting');
+      if(greeting&&role!=='officer'){
+        const user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
+        const hour=new Date().getHours();
+        const part=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening';
+        const name=(user&&(user.first||String(user.name||'').split(' ')[0]))||'Citizen';
+        greeting.textContent=part+', '+name+' 👋';
+      }
     };
   }
   const logoutBtn=document.getElementById('logout');
   if(logoutBtn)logoutBtn.addEventListener('click',()=>body.classList.remove('ds-shell'));
 })();
   </script>
+  <!-- The old fake stats were hidden by a later rule. The real counts must show. -->
+  <style>
+body.ds-shell #home .citizen-overview-stats
+{
+  display:grid!important
+}
+/* The old light-mode contrast pill clashes with the dark shell and covers the bottom bar. */
+body.ds-shell #contrast
+{
+  display:none
+}
+  </style>
