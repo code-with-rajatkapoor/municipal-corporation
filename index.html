@@ -3630,28 +3630,66 @@ body:not(.officer-mode) #officerSectionBtn
     </section>
     <!-- ==================== 5. MY COMPLAINTS ==================== -->
     <section class="page" id="complaints">
-     <div class="hero">
+     <div class="ds-home-hero">
       <div>
-       <div class="eyebrow">
+       <p class="ds-eyebrow">
         Complaint tracking
-       </div>
+       </p>
        <h1>
         My Complaints
        </h1>
-       <p>
-        Every complaint has a unique ID and a transparent service timeline.
+       <p class="ds-hero-line">
+        Every complaint has a unique ID and a clear service timeline.
        </p>
       </div>
-      <button class="primary" data-page="new">
+      <button class="ds-btn ds-btn--primary ds-hero-btn" data-page="new" type="button">
        ＋ New Complaint
       </button>
      </div>
-     <div class="card section">
-      <!-- Filled from GET /api/complaints by JavaScript 03b. -->
-      <div id="myComplaints">
-       <p class="complaint-empty">
-        Loading your complaints…
-       </p>
+     <div class="ds-toolbar">
+      <div class="ds-search">
+       <span aria-hidden="true">
+        ⌕
+       </span>
+       <input aria-label="Search complaints by code or category" id="dsSearch" placeholder="Search by code or category" type="search"/>
+      </div>
+      <div aria-label="Filter by status" class="ds-chips" role="group">
+       <button aria-pressed="true" class="ds-chip is-active" data-status="all" type="button">
+        All
+       </button>
+       <button aria-pressed="false" class="ds-chip" data-status="pending" type="button">
+        Pending
+       </button>
+       <button aria-pressed="false" class="ds-chip" data-status="in progress" type="button">
+        In Progress
+       </button>
+       <button aria-pressed="false" class="ds-chip" data-status="resolved" type="button">
+        Resolved
+       </button>
+      </div>
+      <label class="ds-sort">
+       <span>
+        Sort
+       </span>
+       <select id="dsSort">
+        <option value="newest">
+         Newest first
+        </option>
+        <option value="oldest">
+         Oldest first
+        </option>
+       </select>
+      </label>
+     </div>
+     <!-- Filled from GET /api/complaints by JavaScript 03b. -->
+     <div class="ds-list" id="myComplaints">
+      <div aria-label="Loading complaints" class="ds-skeleton" role="status">
+       <span>
+       </span>
+       <span>
+       </span>
+       <span>
+       </span>
       </div>
      </div>
     </section>
@@ -6484,6 +6522,82 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     counters.forEach((el,i)=>{el.dataset.n=values[i];el.textContent=values[i];});
   }
 
+  // My Complaints: one dark card per complaint, filtered on the loaded list.
+  let mineView={q:'',status:'all',sort:'newest'};
+  function cardHtml(c){
+    const status=c.status||'Pending';
+    const files=(c.evidence_urls||[]).length;
+    const date=fmtDate(c.created_at);
+    const actions='<button class="ds-btn ds-btn--secondary track-btn" type="button">Track</button>'
+      +(String(status).toLowerCase()==='resolved'?'<button class="ds-btn ds-btn--secondary feedback-btn" type="button">Feedback</button>':'')
+      +'<button class="ds-btn ds-btn--ghost edit-complaint-btn" type="button">Edit</button>';
+    return '<article class="ds-card" data-code="'+esc(c.complaint_code||'')+'">'
+      +'<div class="ds-card-top"><b>'+esc(c.complaint_code||'Complaint')+'</b>'
+      +'<span class="status '+statusClass(status)+'">'+esc(status)+'</span></div>'
+      +'<p class="ds-card-cat">'+(ICONS[c.category]||'📄')+' '+esc(c.category||'Civic complaint')+'</p>'
+      +'<div class="ds-card-meta"><span>'+esc(c.ward||'Ward not given')+'</span>'
+      +(date?'<span>'+esc(date)+'</span>':'')+'<span>'+(files?files+' photo'+(files===1?'':'s'):'No photos')+'</span></div>'
+      +'<div class="ds-card-actions">'+actions+'</div></article>';
+  }
+  function noMatchHtml(){
+    return '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">🔍</div>'
+      +'<p>No complaints match this search or filter.</p>'
+      +'<button class="ds-btn ds-btn--secondary ds-clear-filters" type="button">Clear filters</button></div>';
+  }
+  function emptyMineHtml(){
+    return '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📭</div>'
+      +'<p>No complaints yet. Your first one starts here.</p>'
+      +'<button class="ds-btn ds-btn--primary ds-empty-cta" type="button">＋ Register complaint</button></div>';
+  }
+  function wireEmptyCta(box){
+    const cta=box.querySelector('.ds-empty-cta');
+    if(cta)cta.addEventListener('click',()=>page('new'));
+  }
+  function renderMine(){
+    const box=document.getElementById('myComplaints');
+    if(!box)return;
+    if(!lastList.length){box.innerHTML=emptyMineHtml();wireEmptyCta(box);return;}
+    const q=mineView.q.trim().toLowerCase();
+    let list=lastList.filter(c=>mineView.status==='all'||String(c.status||'').toLowerCase()===mineView.status);
+    if(q)list=list.filter(c=>String(c.complaint_code||'').toLowerCase().includes(q)||String(c.category||'').toLowerCase().includes(q));
+    const key=c=>{const d=new Date(String(c.created_at||'').includes('T')?c.created_at:String(c.created_at||'').replace(' ','T')+'Z');return isNaN(d.getTime())?0:d.getTime();};
+    list=list.slice().sort((a,b)=>mineView.sort==='oldest'?key(a)-key(b):key(b)-key(a));
+    if(!list.length){
+      box.innerHTML=noMatchHtml();
+      const clear=box.querySelector('.ds-clear-filters');
+      if(clear)clear.addEventListener('click',()=>{
+        mineView={q:'',status:'all',sort:'newest'};
+        const input=document.getElementById('dsSearch');if(input)input.value='';
+        const sort=document.getElementById('dsSort');if(sort)sort.value='newest';
+        document.querySelectorAll('.ds-chips .ds-chip').forEach(chip=>{
+          const on=chip.dataset.status==='all';
+          chip.classList.toggle('is-active',on);
+          chip.setAttribute('aria-pressed',on?'true':'false');
+        });
+        renderMine();
+      });
+      return;
+    }
+    box.innerHTML=list.map(cardHtml).join('');
+  }
+
+  // Toolbar: search by code or category, status chips and a sort order.
+  const searchBox=document.getElementById('dsSearch');
+  if(searchBox)searchBox.addEventListener('input',()=>{mineView.q=searchBox.value;renderMine();});
+  document.querySelectorAll('.ds-chips .ds-chip').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      mineView.status=chip.dataset.status;
+      document.querySelectorAll('.ds-chips .ds-chip').forEach(c=>{
+        const on=c===chip;
+        c.classList.toggle('is-active',on);
+        c.setAttribute('aria-pressed',on?'true':'false');
+      });
+      renderMine();
+    });
+  });
+  const sortSelect=document.getElementById('dsSort');
+  if(sortSelect)sortSelect.addEventListener('change',()=>{mineView.sort=sortSelect.value;renderMine();});
+
   window.refreshCitizenComplaints=async function(){
     const mine=document.getElementById('myComplaints');
     const recent=document.getElementById('recentComplaints');
@@ -6498,7 +6612,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       const data=await window.municipalApi.request('/api/complaints?email='+encodeURIComponent(user.email));
       const list=data.complaints||[];
       lastList=list;
-      if(mine)mine.innerHTML=list.length?list.map(c=>row(c,true)).join(''):'<p class="complaint-empty">You have no complaints yet.</p>';
+      if(mine)renderMine();
       const latest=list.slice(0,3);
       if(recent){
         recent.innerHTML=latest.length?latest.map(c=>row(c,false)).join(''):emptyRecentHtml();
@@ -6611,14 +6725,14 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     const btn=e.target.closest('#myComplaints button');
     if(!btn)return;
     if(btn.classList.contains('track-btn')){
-      const code=btn.closest('.complaint').querySelector('main b').textContent;
+      const code=btn.closest('[data-code]').dataset.code;
       document.getElementById('trackModal').classList.add('open');
       window.showComplaintTrack(code);
       return;
     }
     if(btn.classList.contains('feedback-btn')){document.getElementById('feedbackModal').classList.add('open');return;}
     if(btn.classList.contains('edit-complaint-btn')){
-      const id=btn.closest('.complaint').querySelector('main b').textContent;
+      const id=btn.closest('[data-code]').dataset.code;
       document.getElementById('correctionComplaintId').textContent='Complaint: '+id;
       document.getElementById('correctionModal').dataset.complaintId=id;
       document.getElementById('correctionModal').classList.add('open');
@@ -10677,6 +10791,185 @@ body.guest .assistant,body.guest .ai-fab
     grid-template-columns:repeat(4,1fr)
   }
 }
+/* ============ MY COMPLAINTS LIST ============ */
+.ds-toolbar
+{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:12px;
+  margin-bottom:18px
+}
+.ds-search
+{
+  position:relative;
+  display:flex;
+  flex:1 1 260px;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  padding:0 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-surface)
+}
+.ds-search span
+{
+  color:var(--ds-muted);
+  font-size:16px
+}
+.ds-search input
+{
+  flex:1;
+  min-height:42px;
+  border:0;
+  background:transparent;
+  color:var(--ds-text);
+  font-family:inherit;
+  font-size:15px
+}
+.ds-search input:focus
+{
+  outline:none
+}
+.ds-search:focus-within
+{
+  outline:2px solid var(--ds-primary);
+  outline-offset:1px
+}
+.ds-chips
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px
+}
+.ds-chip
+{
+  min-height:44px;
+  padding:0 14px;
+  border:1px solid var(--ds-border);
+  border-radius:999px;
+  background:var(--ds-surface);
+  color:var(--ds-muted);
+  font-family:inherit;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer
+}
+.ds-chip:hover
+{
+  color:var(--ds-text);
+  border-color:var(--ds-primary)
+}
+.ds-chip.is-active
+{
+  border-color:var(--ds-primary);
+  background:var(--ds-primary-soft);
+  color:var(--ds-primary)
+}
+.ds-sort
+{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--ds-muted);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase
+}
+.ds-sort select
+{
+  min-height:44px;
+  padding:0 10px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-surface);
+  color:var(--ds-text);
+  font-family:inherit;
+  font-size:13px
+}
+.ds-list
+{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:12px
+}
+.ds-list .ds-empty
+{
+  grid-column:1/-1
+}
+.ds-card
+{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  padding:16px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface)
+}
+.ds-card-top
+{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px
+}
+.ds-card-top b
+{
+  color:var(--ds-text);
+  font-size:15px
+}
+.ds-card-cat
+{
+  margin:0;
+  color:var(--ds-muted);
+  font-size:13px
+}
+.ds-card-meta
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  color:var(--ds-muted);
+  font-size:12px
+}
+.ds-card-actions
+{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:4px
+}
+.ds-card-actions .ds-btn
+{
+  min-height:44px;
+  padding:0 16px;
+  font-size:13px
+}
+/* Edit stays a quiet text button next to Track. */
+.ds-card-actions .edit-complaint-btn
+{
+  border:0;
+  background:transparent;
+  color:var(--ds-muted);
+  box-shadow:none
+}
+.ds-card-actions .edit-complaint-btn:hover
+{
+  color:var(--ds-primary);
+  filter:none
+}
+@media(min-width:901px)
+{
+  .ds-list
+  {
+    grid-template-columns:1fr 1fr;
+    gap:16px
+  }
+}
+
 
   </style>
   <!-- JavaScript 14 — Three step complaint wizard -->
