@@ -150,9 +150,10 @@ const feedbackSchema = z.object({
 });
 
 const correctionSchema = z.object({
-  complaintId: z.coerce.number().int().positive('Complaint id is required.'),
+  complaintId: z.coerce.number().int().positive().optional(),
+  complaintCode: z.string().trim().optional(),
   message: z.string().trim().min(1, 'Message is required.').max(2000, 'Message is too long.')
-});
+}).refine((d) => d.complaintId || d.complaintCode, { message: 'Complaint is required.' });
 
 const correctionUpdateSchema = z.object({
   status: z.enum(['Approved', 'Rejected'], { errorMap: () => ({ message: 'Status must be Approved or Rejected.' }) }),
@@ -355,15 +356,13 @@ app.get('/api/pickups', requireAuth, async (req, res, next) => {
 // --- Feedback on a resolved complaint ---
 app.post('/api/complaints/:id/feedback', requireAuth, validate(feedbackSchema), async (req, res, next) => {
   try {
-    const complaint = db.getComplaintById ? db.getComplaintById(req.params.id) : null;
-    // Fall back to a direct lookup if no helper exists.
-    const row = complaint || db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(req.params.id);
+    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     if (row.citizen_email !== req.user.email) return res.status(403).json({ ok: false, error: 'You can only rate your own complaint.' });
     if (row.status !== 'Resolved') return res.status(400).json({ ok: false, error: 'You can rate a complaint only after it is resolved.' });
     const { rating, comment } = req.body;
     try {
-      const feedback = db.addFeedback({ complaintId: req.params.id, citizenEmail: req.user.email, rating, comment });
+      const feedback = db.addFeedback({ complaintId: row.id, citizenEmail: req.user.email, rating, comment });
       return res.status(201).json({ ok: true, feedback });
     } catch (err) {
       if (/UNIQUE constraint failed/i.test(err.message)) {
@@ -378,12 +377,12 @@ app.post('/api/complaints/:id/feedback', requireAuth, validate(feedbackSchema), 
 
 app.get('/api/complaints/:id/feedback', requireAuth, async (req, res, next) => {
   try {
-    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(req.params.id);
+    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     const isOwner = row.citizen_email === req.user.email;
     const isStaff = req.user.role === 'officer' || req.user.role === 'admin';
     if (!isOwner && !isStaff) return res.status(403).json({ ok: false, error: 'You do not have permission for this.' });
-    const feedback = db.getFeedback(req.params.id);
+    const feedback = db.getFeedback(row.id);
     res.status(200).json({ ok: true, feedback });
   } catch (err) {
     next(err);
@@ -393,8 +392,13 @@ app.get('/api/complaints/:id/feedback', requireAuth, async (req, res, next) => {
 // --- Correction requests ---
 app.post('/api/corrections', requireAuth, validate(correctionSchema), async (req, res, next) => {
   try {
-    const { complaintId, message } = req.body;
-    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(complaintId);
+    let complaintId = req.body.complaintId;
+    if (!complaintId && req.body.complaintCode) {
+      const found = db.db.prepare('SELECT id FROM complaints WHERE complaint_code = ?').get(req.body.complaintCode);
+      complaintId = found ? found.id : null;
+    }
+    const message = req.body.message;
+    const row = complaintId ? db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(complaintId) : null;
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     if (row.citizen_email !== req.user.email) return res.status(403).json({ ok: false, error: 'You can only correct your own complaint.' });
     const correction = db.addCorrection({ complaintId, citizenEmail: req.user.email, message });
@@ -428,10 +432,10 @@ app.patch('/api/corrections/:id', requireAuth, requireRole('admin'), validate(co
 // --- Officer replies on a complaint ---
 app.post('/api/complaints/:id/replies', requireAuth, requireRole('officer', 'admin'), validate(replySchema), async (req, res, next) => {
   try {
-    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(req.params.id);
+    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     const { message } = req.body;
-    const reply = db.addReply({ complaintId: req.params.id, officerEmail: req.user.email, officerName: req.user.name, message });
+    const reply = db.addReply({ complaintId: row.id, officerEmail: req.user.email, officerName: req.user.name, message });
     res.status(201).json({ ok: true, reply });
   } catch (err) {
     next(err);
@@ -440,12 +444,12 @@ app.post('/api/complaints/:id/replies', requireAuth, requireRole('officer', 'adm
 
 app.get('/api/complaints/:id/replies', requireAuth, async (req, res, next) => {
   try {
-    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(req.params.id);
+    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     const isOwner = row.citizen_email === req.user.email;
     const isStaff = req.user.role === 'officer' || req.user.role === 'admin';
     if (!isOwner && !isStaff) return res.status(403).json({ ok: false, error: 'You do not have permission for this.' });
-    const replies = db.getReplies(req.params.id);
+    const replies = db.getReplies(row.id);
     res.status(200).json({ ok: true, replies });
   } catch (err) {
     next(err);

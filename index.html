@@ -4979,12 +4979,13 @@ body:not(.officer-mode) #officerSectionBtn
        Sample content
       </span>
      </div>
-     <div class="ds-news" id="dsNewsList">
-      <div aria-label="Loading news" class="ds-skeleton" role="status">
-       <span>
-       </span>
-       <span>
-       </span>
+     <div class="ds-card" id="adminCorrectionsCard" style="margin-top:16px">
+      <h3>Corrections</h3>
+      <div style="overflow-x:auto">
+       <table id="adminCorrectionsTable" style="width:100%;border-collapse:collapse">
+        <thead><tr><th>Code</th><th>Citizen</th><th>Message</th><th>Date</th><th>Note</th><th>Action</th></tr></thead>
+        <tbody id="adminCorrectionsBody"><tr><td colspan="6">Loading…</td></tr></tbody>
+       </table>
       </div>
      </div>
     </section>
@@ -6005,7 +6006,7 @@ window.scrollTo({top:0,behavior:'smooth'})
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));
 document.getElementById('logout').addEventListener('click',()=>{officerVerified=false;verifiedOfficerId='';verifiedOfficerName='';document.body.classList.remove('officer-mode');document.getElementById('adminNavBtn').style.display='none';document.getElementById('officerSectionBtn').style.display='none';document.getElementById('appShell').classList.remove('active');document.querySelector('.portal-wrapper').style.display='block';document.getElementById('userLoginTab').click();showLoginCard();toast('You have been logged out.')});
 document.querySelectorAll('.track-btn').forEach(b=>b.addEventListener('click',()=>document.getElementById('trackModal').classList.add('open')));
-document.querySelectorAll('.feedback-btn').forEach(b=>b.addEventListener('click',()=>document.getElementById('feedbackModal').classList.add('open')));
+document.querySelectorAll('.feedback-btn').forEach(b=>b.addEventListener('click',async()=>{const card=b.closest('[data-code]');const m=document.getElementById('feedbackModal');if(m&&card)m.dataset.complaintId=card.dataset.code;m.classList.add('open');if(card){try{const d=await municipalApi.request('/api/complaints/'+encodeURIComponent(card.dataset.code)+'/feedback');if(d.feedback){const r=d.feedback.rating;rating=r;document.querySelectorAll('#stars button').forEach((x,j)=>x.classList.toggle('on',j<r));const ta=document.getElementById('feedbackText');if(ta)ta.value=d.feedback.comment||'';const btn=document.getElementById('sendFeedback');if(btn){btn.textContent='Saved '+new Date(d.feedback.created_at).toLocaleDateString();btn.disabled=true;}}}catch(e){}}}))
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.close).classList.remove('open')));
 document.getElementById('submitComplaint').addEventListener('click',async()=>{
  const desc=document.getElementById('description').value.trim();
@@ -6043,7 +6044,7 @@ document.getElementById('submitComplaint').addEventListener('click',async()=>{
 });
 document.getElementById('successClose').addEventListener('click',()=>{document.getElementById('successModal').classList.remove('open');page('complaints')});
 document.getElementById('successModal').addEventListener('click',e=>{if(e.target.id==='successModal'){document.getElementById('successModal').classList.remove('open');page('complaints')}});
-let rating=0;document.querySelectorAll('#stars button').forEach((b,i)=>b.addEventListener('click',()=>{rating=i+1;document.querySelectorAll('#stars button').forEach((x,j)=>x.classList.toggle('on',j<rating))}));document.getElementById('sendFeedback').addEventListener('click',()=>{if(!rating){toast('Please select a rating.');return}document.getElementById('feedbackModal').classList.remove('open');toast('Thank you! Your feedback was recorded.')});
+let rating=0;document.querySelectorAll('#stars button').forEach((b,i)=>b.addEventListener('click',()=>{rating=i+1;document.querySelectorAll('#stars button').forEach((x,j)=>x.classList.toggle('on',j<rating))}));document.getElementById('sendFeedback').addEventListener('click',async()=>{if(!rating){toast('Please select a rating.');return}const m=document.getElementById('feedbackModal');const code=m&&m.dataset.complaintId;const btn=document.getElementById('sendFeedback');const label=btn.textContent;btn.disabled=true;btn.textContent='Sending…';try{await municipalApi.request('/api/complaints/'+encodeURIComponent(code)+'/feedback',{method:'POST',body:{rating,comment:document.getElementById('feedbackText').value.trim()}});m.classList.remove('open');toast('Thank you! Your feedback was recorded.')}catch(e){toast(e.message||'Could not save feedback.')}finally{btn.disabled=false;btn.textContent=label;}});
 document.getElementById('contrast').addEventListener('click',()=>{document.getElementById('appShell').classList.toggle('high-contrast');toast('Accessibility contrast updated.')});
 let officerVerified=false;
 let verifiedOfficerId='';
@@ -6134,7 +6135,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     const body=document.getElementById('correctionText').value.trim();
     if(!body){toast('Please enter the corrected information.');return}
     const user=municipalApi.user();
-    municipalApi.request('/api/corrections',{method:'POST',body:{complaintId:id,message:body}}).then(()=>{
+    municipalApi.request('/api/corrections',{method:'POST',body:{complaintCode:id,message:body}}).then(()=>{
       document.getElementById('correctionText').value='';
       closeModal('correctionModal');
       toast('Correction request submitted for review.');
@@ -6431,6 +6432,22 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     if(summary)summary.innerHTML=trackSummaryHtml(complaint);
     if(timeline)timeline.innerHTML=timelineHtml(complaint);
     if(box)box.innerHTML=evidenceHtml(complaint.evidence_urls||[]);
+    // Show officer replies and saved feedback under the evidence.
+    try{
+      const repliesData=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(text)+'/replies');
+      const replies=repliesData.replies||[];
+      if(replies.length&&box){
+        box.innerHTML += '<div class="track-evidence"><b>Officer replies</b>'+replies.map(r=>'<div class="reply-item"><b>'+esc(r.officer_name||r.officer_email)+'</b> · '+esc(fmtDateTime(r.created_at))+'<br>'+esc(r.message)+'</div>').join('')+'</div>';
+      }
+    }catch(e){}
+    try{
+      const fbData=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(text)+'/feedback');
+      if(fbData.feedback&&box){
+        const f=fbData.feedback;
+        const stars='★'.repeat(f.rating)+'☆'.repeat(5-f.rating);
+        box.innerHTML += '<div class="track-evidence"><b>Your feedback</b><div>'+stars+' <span style="color:#718596">'+esc(fmtDateTime(f.created_at))+'</span></div>'+(f.comment?'<p>'+esc(f.comment)+'</p>':'')+'</div>';
+      }
+    }catch(e){}
   };
 
   // The officer screens reuse these renderers.
@@ -9898,6 +9915,17 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
         set('adminStatProgress',stats.inProgress);
         set('adminStatResolved',stats.resolved);
       }catch(e){}
+      // Admin corrections list.
+      try{
+        const data=await window.municipalApi.request('/api/corrections');
+        const body=document.getElementById('adminCorrectionsBody');
+        if(body){
+          const rows=(data.corrections||[]).filter(c=>c.status==='Pending');
+          if(!rows.length){body.innerHTML='<tr><td colspan="6">No open corrections.</td></tr>';}else{
+            body.innerHTML=rows.map(c=>'<tr data-id="'+esc(c.id)+'"><td>'+esc(c.complaint_id)+'</td><td>'+esc(c.citizen_email)+'</td><td>'+esc(c.message)+'</td><td>'+esc(fmtDateTime(c.created_at))+'</td><td><input class="corr-note" placeholder="note" style="width:100%"></td><td><button class="ds-btn ds-btn--secondary corr-approve" type="button">Approve</button> <button class="ds-btn ds-btn--ghost corr-reject" type="button">Reject</button></td></tr>').join('');
+          }
+        }
+      }catch(e){}
     }catch(err){
       const text=(err&&err.message)?err.message:'Cannot load complaints.';
       ['officerComplaintList','adminComplaintList'].forEach(id=>{
@@ -9958,6 +9986,28 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   document.getElementById('verifyOfficer').addEventListener('click',()=>setTimeout(window.refreshOfficerAndAdmin,250));
   window.addEventListener('officer-dashboard-sync',()=>setTimeout(window.refreshOfficerAndAdmin,60));
   setTimeout(window.refreshOfficerAndAdmin,600);
+  (function(){
+    const body=document.getElementById('adminCorrectionsBody');
+    if(!body)return;
+    body.addEventListener('click',async e=>{
+      const btn=e.target.closest('.corr-approve,.corr-reject');
+      if(!btn)return;
+      const row=btn.closest('tr');
+      const id=row&&row.dataset.id;
+      if(!id)return;
+      const note=row.querySelector('.corr-note')&&row.querySelector('.corr-note').value.trim();
+      const status=btn.classList.contains('corr-approve')?'Approved':'Rejected';
+      btn.disabled=true;btn.textContent='…';
+      try{
+        await window.municipalApi.request('/api/corrections/'+encodeURIComponent(id),{method:'PATCH',body:{status,adminNote:note||undefined}});
+        if(typeof toast==='function')toast('Correction '+status.toLowerCase()+'.');
+        await window.refreshOfficerAndAdmin();
+      }catch(err){
+        if(typeof toast==='function')toast((err&&err.message)||'Could not update correction.');
+        btn.disabled=false;btn.textContent=status==='Approved'?'Approve':'Reject';
+      }
+    });
+  })();
 })();
   </script>
   <!-- JavaScript 12 — Boot: splash, saved-token check and dark login -->
