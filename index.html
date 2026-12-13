@@ -11960,3 +11960,150 @@ body.ds-shell #userWardMap .ward-label
   });
 })();
   </script>
+  <style>
+   /* Help dialog in the dark design. Same tokens as the shell. */
+#helpModal
+{
+  background:rgba(4,8,16,.72)
+}
+#helpModal .modal-card
+{
+  max-height:calc(100dvh - 36px);
+  overflow-y:auto;
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  color:var(--ds-text);
+  box-shadow:var(--ds-shadow)
+}
+#helpModal .modal-head
+{
+  align-items:flex-start;
+  gap:12px
+}
+#helpModal h2
+{
+  margin:0;
+  color:var(--ds-text)
+}
+#helpModal .eyebrow
+{
+  color:var(--ds-primary)
+}
+#helpModal .close
+{
+  width:44px;
+  height:44px;
+  flex:none;
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:20px
+}
+#helpModal .close:hover
+{
+  border-color:var(--ds-primary)
+}
+#helpModal .help-grid
+{
+  gap:12px
+}
+#helpModal .help-card
+{
+  min-height:44px;
+  padding:16px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:13px;
+  line-height:1.55;
+  text-align:left
+}
+#helpModal .help-card:hover,
+#helpModal .help-card:focus-visible
+{
+  border-color:var(--ds-primary)
+}
+#helpModal .help-card b
+{
+  color:var(--ds-text);
+  font-size:14px
+}
+#helpModal .help-card span
+{
+  color:var(--ds-muted)
+}
+#helpModal .support-contact
+{
+  margin-top:14px;
+  padding:16px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-bg)
+}
+#helpModal .support-contact b
+{
+  color:var(--ds-text);
+  font-size:14px
+}
+#helpModal .support-contact p
+{
+  margin:4px 0 10px;
+  color:var(--ds-muted);
+  font-size:13px;
+  line-height:1.55
+}
+#helpModal .support-actions
+{
+  display:grid;
+  gap:8px
+}
+#helpModal .support-actions a
+{
+  display:flex;
+  align-items:center;
+  min-height:44px;
+  padding:10px 14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-primary);
+  font-weight:700;
+  font-size:13px;
+  text-decoration:none
+}
+#helpModal .support-actions a:hover
+{
+  border-color:var(--ds-primary)
+}
+#helpModal .support-contact small
+{
+  display:block;
+  margin-top:10px;
+  color:var(--ds-faint);
+  font-size:11px;
+  line-height:1.5
+}
+  </style>
+  <!-- JavaScript 20 — Help dialog open and close -->
+  <script>
+   (function(){
+  'use strict';
+  const modal=document.getElementById('helpModal');
+  if(!modal)return;
+
+  // The top bar button and the drawer link both open the same dark dialog.
+  function openHelp(e){
+    if(e)e.preventDefault();
+    modal.classList.add('open');
+  }
+  const top=document.getElementById('helpBtnTop');
+  if(top)top.addEventListener('click',openHelp);
+
+  // Close on the X, on the overlay and on Escape.
+  modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open');});
+  document.querySelectorAll('[data-close="helpModal"]').forEach(b=>b.addEventListener('click',()=>modal.classList.remove('open')));
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))modal.classList.remove('open');});
+})();
+  </script>
