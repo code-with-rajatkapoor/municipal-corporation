@@ -3657,54 +3657,160 @@ body:not(.officer-mode) #officerSectionBtn
     </section>
     <!-- ==================== 6. REGISTER A COMPLAINT ==================== -->
     <section class="page" id="new">
-     <div class="hero">
+     <div class="ds-home-hero">
       <div>
-       <div class="eyebrow">
-        Digital complaint registration
-       </div>
+       <p class="ds-eyebrow">
+        New complaint
+       </p>
        <h1>
         Register a Complaint
        </h1>
-       <p>
-        Tell us what happened. We will route it to the appropriate municipal department.
+       <p class="ds-hero-line">
+        Three short steps. You can go back and change anything before you submit.
        </p>
       </div>
      </div>
-     <div class="card form-card">
-      <div class="form-grid">
-       <div class="field">
-        <label>
-         Complaint category
-        </label>
-        <select id="category">
-         <option>
-          Garbage / Sanitation
-         </option>
-         <option>
-          Street Light
-         </option>
-         <option>
-          Road Damage
-         </option>
-         <option>
-          Water Supply / Leakage
-         </option>
-         <option>
-          Drainage / Sewage
-         </option>
-         <option>
-          Public Toilet
-         </option>
-         <option>
-          Stray Animals
-         </option>
-         <option>
-          Illegal Dumping
-         </option>
-        </select>
+     <!-- The old form handlers read these hidden fields, so keep them in sync. -->
+     <select class="ds-hidden-field" id="category">
+      <option value="">
+      </option>
+      <option>
+       Garbage / Sanitation
+      </option>
+      <option>
+       Street Light
+      </option>
+      <option>
+       Road Damage
+      </option>
+      <option>
+       Water Supply / Leakage
+      </option>
+      <option>
+       Drainage / Sewage
+      </option>
+      <option>
+       Public Toilet
+      </option>
+      <option>
+       Stray Animals
+      </option>
+      <option>
+       Illegal Dumping
+      </option>
+     </select>
+     <select class="ds-hidden-field" id="ward">
+      <option value="">
+      </option>
+      <option>
+       Ward 12 — Civil Lines
+      </option>
+      <option>
+       Ward 8 — Swaroop Nagar
+      </option>
+      <option>
+       Ward 4 — Kidwai Nagar
+      </option>
+      <option>
+       Ward 17 — Kalyanpur
+      </option>
+     </select>
+     <div class="ds-wizard">
+      <div class="ds-wizard-top">
+       <div class="ds-wizard-meta">
+        <span>
+         Step <b id="dsStepNo">1</b> of 3
+        </span>
+        <span id="dsStepName">
+         Category
+        </span>
        </div>
-       <div class="field">
-        <label>
+       <div aria-hidden="true" class="ds-progress">
+        <span id="dsProgressBar" style="width:33%">
+        </span>
+       </div>
+      </div>
+      <!-- Step 1 -->
+      <div class="ds-step" id="dsStep1">
+       <h2>
+        What is the problem?
+       </h2>
+       <p class="ds-hint">
+        Pick the closest match.
+       </p>
+       <div aria-label="Complaint category" class="ds-cats" role="radiogroup">
+        <button aria-checked="false" class="ds-cat" data-value="Garbage / Sanitation" role="radio" type="button">
+         <span aria-hidden="true">🗑️</span>Garbage / Sanitation
+        </button>
+        <button aria-checked="false" class="ds-cat" data-value="Street Light" role="radio" type="button">
+         <span aria-hidden="true">💡</span>Street Light
+        </button>
+        <button aria-checked="false" class="ds-cat" data-value="Road Damage" role="radio" type="button">
+         <span aria-hidden="true">🛣️</span>Road Damage
+        </button>
+        <button aria-checked="false" class="ds-cat" data-value="Water Supply / Leakage" role="radio" type="button">
+         <span aria-hidden="true">🚰</span>Water Supply / Leakage
+        </button>
+        <button aria-checked="false" class="ds-cat" data-value="Drainage / Sewage" role="radio" type="button">
+         <span aria-hidden="true">🚽</span>Drainage / Sewage
+        </button>
+        <button aria-checked="false" class="ds-cat" data-value="Public Toilet" role="radio" type="button">
+         <span aria-hidden="true">🚻</span>Public Toilet
+        </button>
+        <button aria-checked="false" class="ds-cat" data-value="Stray Animals" role="radio" type="button">
+         <span aria-hidden="true">🐕</span>Stray Animals
+        </button>
+        <button aria-checked="false" class="ds-cat" data-value="Illegal Dumping" role="radio" type="button">
+         <span aria-hidden="true">🚯</span>Illegal Dumping
+        </button>
+       </div>
+       <p class="ds-field-error" id="dsCategoryError" role="alert">
+       </p>
+      </div>
+      <!-- Step 2 -->
+      <div class="ds-step" hidden="" id="dsStep2">
+       <div class="ds-field">
+        <label for="dsWardSearch">
+         Ward / Area
+        </label>
+        <div class="ds-combo">
+         <input aria-autocomplete="list" aria-controls="dsWardList" aria-expanded="false" autocomplete="off" id="dsWardSearch" placeholder="Search a ward" role="combobox" type="text"/>
+         <ul class="ds-combo-list" hidden="" id="dsWardList" role="listbox">
+         </ul>
+        </div>
+        <p class="ds-field-error" id="dsWardError" role="alert">
+        </p>
+       </div>
+       <div class="ds-field">
+        <label for="address">
+         Exact location
+        </label>
+        <input id="address" maxlength="120" placeholder="Landmark / street / house number" type="text"/>
+        <div class="ds-count">
+         <span id="dsAddressCount">
+          0
+         </span>
+         /120
+        </div>
+        <p class="ds-field-error" id="dsAddressError" role="alert">
+        </p>
+       </div>
+       <div class="ds-field">
+        <label for="description">
+         Complaint description
+        </label>
+        <textarea id="description" maxlength="600" placeholder="Describe the civic issue, landmark and how long it has existed..." rows="5"></textarea>
+        <div class="ds-count">
+         <span id="dsDescCount">
+          0
+         </span>
+         /600
+        </div>
+        <p class="ds-field-error" id="dsDescError" role="alert">
+        </p>
+       </div>
+       <div class="ds-field">
+        <label for="priority">
          Priority
         </label>
         <select id="priority">
@@ -3722,67 +3828,50 @@ body:not(.officer-mode) #officerSectionBtn
          </option>
         </select>
        </div>
-       <div class="field full">
-        <label>
-         Complaint description
-        </label>
-        <textarea id="description" placeholder="Describe the civic issue, landmark and how long it has existed..."></textarea>
-       </div>
-       <div class="field">
-        <label>
-         Ward / Area
-        </label>
-        <select id="ward">
-         <option>
-          Ward 12 — Civil Lines
-         </option>
-         <option>
-          Ward 8 — Swaroop Nagar
-         </option>
-         <option>
-          Ward 4 — Kidwai Nagar
-         </option>
-         <option>
-          Ward 17 — Kalyanpur
-         </option>
-        </select>
-       </div>
-       <div class="field">
-        <label>
-         Exact location
-        </label>
-        <input id="address" placeholder="Landmark / street / house number"/>
-       </div>
-       <div class="field full">
-        <label>
-         Photo / video evidence
-        </label>
-        <div class="drop">
-         📸 Drag photos or videos here
+      </div>
+      <!-- Step 3 -->
+      <div class="ds-step" hidden="" id="dsStep3">
+       <h2>
+        Add photos
+       </h2>
+       <p class="ds-hint">
+        Photos help the ward team find and fix the problem faster.
+       </p>
+       <div class="ds-drop" id="dsDrop">
+        <div aria-hidden="true" class="ds-drop-icon">
+         📷
+        </div>
+        <p>
+         <b>
+          Drag photos here
+         </b>
          <br/>
-         <input accept="image/*,video/*" multiple="" type="file" id="evidence"/>
-        </div>
+         or pick them from your device
+        </p>
+        <button class="ds-btn ds-btn--secondary" id="dsChoose" type="button">
+         Choose photos
+        </button>
+        <input accept="image/jpeg,image/png,image/webp,video/mp4" class="ds-file" id="evidence" multiple="" type="file"/>
        </div>
-       <div class="field full">
-        <label>
-         Map location
-        </label>
-        <div class="map">
-         <span class="pin" style="left:36%;top:42%">
-         </span>
-         <span class="pin" style="left:64%;top:61%;background:#f59e0b">
-         </span>
-         <span class="pin" style="left:75%;top:27%;background:#18a56a">
-         </span>
-        </div>
-        <small style="color:#8194a2">
-         Demo map • pins represent nearby civic issues. In a production build, connect this to a live map/GPS service.
-        </small>
+       <p class="ds-hint" id="dsPhotoHint">
+        Up to 10 photos or one MP4 video, JPG, PNG or WebP, 20 MB each.
+       </p>
+       <p class="ds-field-error" id="dsPhotoError" role="alert">
+       </p>
+       <div class="ds-thumbs" id="dsThumbs">
        </div>
       </div>
-      <button class="primary" id="submitComplaint" style="margin-top:18px">
-       Submit Complaint
-      </button>
+      <div class="ds-wizard-actions">
+       <button class="ds-btn ds-btn--secondary" hidden="" id="dsBack" type="button">
+        Back
+       </button>
+       <button class="ds-btn ds-btn--primary" id="dsNext" type="button">
+        Next
+       </button>
+       <button class="ds-btn ds-btn--primary" hidden="" id="submitComplaint" type="button">
+        Submit Complaint
+       </button>
+      </div>
      </div>
     </section>
     <!-- ==================== 7. WARD MAP ==================== -->
@@ -10245,5 +10334,543 @@ body.guest .assistant,body.guest .ai-fab
   {
     bottom:calc(80px + env(safe-area-inset-bottom))
   }
+  /* It would sit on the sticky step buttons, so it waits outside the form. */
+  body.ds-shell:has(#new.active) .assistant,body.ds-shell:has(#new.active) .ai-fab
+  {
+    display:none
+  }
 }
+/* ============ NEW COMPLAINT WIZARD ============ */
+.ds-hidden-field
+{
+  display:none
+}
+.ds-wizard
+{
+  padding:20px;
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius)
+}
+.ds-wizard-top
+{
+  margin-bottom:18px
+}
+.ds-wizard-meta
+{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:8px;
+  color:var(--ds-muted);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase
+}
+.ds-wizard-meta b
+{
+  color:var(--ds-text)
+}
+#dsStepName
+{
+  color:var(--ds-primary)
+}
+.ds-progress
+{
+  height:6px;
+  border-radius:999px;
+  background:var(--ds-raised);
+  overflow:hidden
+}
+.ds-progress span
+{
+  display:block;
+  height:100%;
+  border-radius:999px;
+  background:var(--ds-primary);
+  transition:width .25s ease
+}
+.ds-step h2
+{
+  margin:0 0 6px;
+  color:var(--ds-text);
+  font-size:20px
+}
+.ds-hint
+{
+  margin:0 0 14px;
+  color:var(--ds-muted);
+  font-size:13px;
+  line-height:1.5
+}
+.ds-cats
+{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+  margin-bottom:12px
+}
+.ds-cat
+{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:8px;
+  min-height:88px;
+  padding:12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-family:inherit;
+  font-size:13px;
+  font-weight:700;
+  text-align:left;
+  cursor:pointer
+}
+.ds-cat span
+{
+  font-size:22px;
+  line-height:1
+}
+.ds-cat:hover
+{
+  border-color:var(--ds-primary)
+}
+.ds-cat[aria-checked="true"]
+{
+  border-color:var(--ds-primary);
+  background:var(--ds-primary-soft);
+  color:var(--ds-primary)
+}
+.ds-field
+{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin-bottom:16px
+}
+.ds-field label
+{
+  color:var(--ds-muted);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase
+}
+.ds-field input,.ds-field select,.ds-field textarea
+{
+  width:100%;
+  min-height:44px;
+  padding:10px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-bg);
+  color:var(--ds-text);
+  font-family:inherit;
+  font-size:15px
+}
+.ds-field textarea
+{
+  min-height:120px;
+  resize:vertical
+}
+.ds-field input:focus,.ds-field select:focus,.ds-field textarea:focus
+{
+  outline:2px solid var(--ds-primary);
+  outline-offset:1px;
+  border-color:var(--ds-primary)
+}
+.ds-count
+{
+  align-self:flex-end;
+  color:var(--ds-faint);
+  font-size:11px;
+  font-variant-numeric:tabular-nums
+}
+.ds-field-error
+{
+  margin:6px 0 0;
+  color:var(--ds-danger);
+  font-size:12px;
+  font-weight:700
+}
+.ds-field-error:empty
+{
+  display:none
+}
+.ds-combo
+{
+  position:relative
+}
+.ds-combo-list
+{
+  position:absolute;
+  top:calc(100% + 4px);
+  left:0;
+  right:0;
+  z-index:30;
+  max-height:220px;
+  overflow-y:auto;
+  margin:0;
+  padding:4px;
+  list-style:none;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  box-shadow:var(--ds-shadow)
+}
+.ds-combo-list li
+{
+  padding:10px 12px;
+  border-radius:6px;
+  color:var(--ds-text);
+  font-size:14px;
+  cursor:pointer
+}
+.ds-combo-list li:hover,.ds-combo-list li[aria-selected="true"]
+{
+  background:var(--ds-primary-soft);
+  color:var(--ds-primary)
+}
+.ds-combo-list .ds-combo-none
+{
+  color:var(--ds-muted);
+  cursor:default
+}
+.ds-drop
+{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  padding:24px 16px;
+  text-align:center;
+  border:1px dashed var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-raised)
+}
+.ds-drop.over
+{
+  border-color:var(--ds-primary);
+  background:var(--ds-primary-soft)
+}
+.ds-drop p
+{
+  margin:0;
+  color:var(--ds-muted);
+  font-size:13px;
+  line-height:1.5
+}
+.ds-drop p b
+{
+  color:var(--ds-text)
+}
+.ds-drop-icon
+{
+  font-size:26px;
+  line-height:1
+}
+.ds-file
+{
+  position:absolute;
+  width:1px;
+  height:1px;
+  opacity:0;
+  pointer-events:none
+}
+.ds-thumbs
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:14px
+}
+.ds-thumb
+{
+  position:relative;
+  width:88px;
+  height:88px;
+  border-radius:var(--ds-radius-sm);
+  border:1px solid var(--ds-border);
+  background:var(--ds-bg);
+  overflow:hidden
+}
+.ds-thumb img
+{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover
+}
+.ds-thumb-video
+{
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:100%;
+  font-size:24px;
+  color:var(--ds-muted)
+}
+.ds-thumb-remove
+{
+  position:absolute;
+  top:2px;
+  right:2px;
+  width:34px;
+  height:34px;
+  margin:-4px -4px 0 0;
+  border:0;
+  border-radius:50%;
+  background:rgba(11,18,32,.78);
+  color:var(--ds-text);
+  font-size:16px;
+  line-height:1;
+  cursor:pointer
+}
+.ds-thumb-remove:hover
+{
+  color:var(--ds-danger)
+}
+.ds-wizard-actions
+{
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+  margin-top:20px
+}
+/* hidden must win over the button flex display. */
+.ds-wizard .ds-step[hidden],.ds-wizard .ds-btn[hidden]
+{
+  display:none
+}
+@media(max-width:900px)
+{
+  .ds-wizard
+  {
+    padding:16px
+  }
+  /* The step buttons stay in reach above the fixed bottom bar. */
+  .ds-wizard-actions
+  {
+    position:sticky;
+    bottom:calc(74px + env(safe-area-inset-bottom));
+    z-index:20;
+    margin:16px -4px 0;
+    padding:10px;
+    border:1px solid var(--ds-border);
+    border-radius:var(--ds-radius);
+    background:var(--ds-surface);
+    box-shadow:var(--ds-shadow)
+  }
+  .ds-wizard-actions .ds-btn
+  {
+    flex:1
+  }
+}
+@media(min-width:901px)
+{
+  .ds-cats
+  {
+    grid-template-columns:repeat(4,1fr)
+  }
+}
+
   </style>
+  <!-- JavaScript 14 — Three step complaint wizard -->
+  <script>
+   (function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const steps=[$('dsStep1'),$('dsStep2'),$('dsStep3')];
+  const NAMES=['Category','Details','Photos'];
+  const submitBtn=$('submitComplaint'),nextBtn=$('dsNext'),backBtn=$('dsBack');
+  if(!steps[0]||!submitBtn)return;
+  let step=0;
+
+  function error(id,msg){const el=$(id);if(el)el.textContent=msg||'';}
+  function setStep(n){
+    step=Math.max(0,Math.min(2,n));
+    steps.forEach((el,i)=>{el.hidden=i!==step;});
+    $('dsStepNo').textContent=String(step+1);
+    $('dsStepName').textContent=NAMES[step];
+    $('dsProgressBar').style.width=((step+1)/3*100).toFixed(0)+'%';
+    backBtn.hidden=step===0;
+    nextBtn.hidden=step===2;
+    submitBtn.hidden=step!==2;
+    // Move focus to the new step so keyboard and screen reader users follow.
+    const heading=steps[step].querySelector('h2,label,input');
+    if(heading&&heading.focus)heading.focus({preventScroll:true});
+  }
+
+  // Step 1: category cards replace the old dropdown.
+  const cards=[...document.querySelectorAll('.ds-cat')];
+  cards.forEach(card=>{
+    card.addEventListener('click',()=>{
+      cards.forEach(c=>c.setAttribute('aria-checked',c===card?'true':'false'));
+      $('category').value=card.dataset.value;
+      error('dsCategoryError','');
+    });
+  });
+
+  // Step 2: searchable ward list, built from the hidden select.
+  const wardSelect=$('ward');
+  const wardInput=$('dsWardSearch'),wardList=$('dsWardList');
+  const wards=[...wardSelect.options].map(o=>o.value).filter(Boolean);
+  let wardActive=-1;
+  function closeWards(){wardList.hidden=true;wardInput.setAttribute('aria-expanded','false');}
+  function chooseWard(v){
+    wardSelect.value=v;
+    wardInput.value=v;
+    closeWards();
+    error('dsWardError','');
+  }
+  function drawWards(query){
+    const q=String(query||'').trim().toLowerCase();
+    const found=wards.filter(w=>w.toLowerCase().includes(q));
+    wardActive=-1;
+    wardList.innerHTML=found.length
+      ?found.map(w=>'<li role="option" tabindex="-1">'+w+'</li>').join('')
+      :'<li class="ds-combo-none" role="option">No ward matches that name.</li>';
+    wardList.hidden=false;
+    wardInput.setAttribute('aria-expanded','true');
+  }
+  wardInput.addEventListener('focus',()=>drawWards(wardInput.value));
+  wardInput.addEventListener('input',()=>{
+    wardSelect.value='';
+    error('dsWardError','');
+    drawWards(wardInput.value);
+  });
+  wardInput.addEventListener('keydown',e=>{
+    const items=[...wardList.querySelectorAll('li')].filter(li=>!li.classList.contains('ds-combo-none'));
+    if(e.key==='ArrowDown'&&items.length){e.preventDefault();wardActive=(wardActive+1)%items.length;}
+    else if(e.key==='ArrowUp'&&items.length){e.preventDefault();wardActive=(wardActive-1+items.length)%items.length;}
+    else if(e.key==='Enter'&&wardActive>-1&&items[wardActive]){e.preventDefault();chooseWard(items[wardActive].textContent);return;}
+    else if(e.key==='Escape'){closeWards();return;}
+    else return;
+    items.forEach((li,i)=>li.setAttribute('aria-selected',i===wardActive?'true':'false'));
+    items[wardActive].scrollIntoView({block:'nearest'});
+  });
+  wardList.addEventListener('click',e=>{
+    const li=e.target.closest('li');
+    if(li&&!li.classList.contains('ds-combo-none'))chooseWard(li.textContent);
+  });
+  document.addEventListener('click',e=>{if(!e.target.closest('.ds-combo'))closeWards();});
+
+  // Character counts next to the fields that have a limit.
+  const address=$('address'),description=$('description');
+  address.addEventListener('input',()=>{$('dsAddressCount').textContent=String(address.value.length);error('dsAddressError','');});
+  description.addEventListener('input',()=>{$('dsDescCount').textContent=String(description.value.length);error('dsDescError','');});
+
+  // Step 3: photos are checked here, so a bad file never reaches the server.
+  const MAX_FILES=10,MAX_MB=20;
+  const OK_TYPES=['image/jpeg','image/png','image/webp','video/mp4'];
+  const MAX_MB_LABEL=MAX_MB+' MB';
+  const fileInput=$('evidence'),drop=$('dsDrop'),thumbs=$('dsThumbs');
+  let picked=[];
+
+  function renderThumbs(){
+    thumbs.innerHTML=picked.map((file,index)=>{
+      const isImage=file.type.startsWith('image/');
+      const media=isImage
+        ?'<img alt="'+file.name+'" src="'+URL.createObjectURL(file)+'">'
+        :'<div class="ds-thumb-video" aria-hidden="true">🎬</div>';
+      return '<div class="ds-thumb">'+media
+        +'<button aria-label="Remove '+file.name+'" class="ds-thumb-remove" data-index="'+index+'" type="button">×</button></div>';
+    }).join('');
+  }
+  function syncFiles(){
+    const dt=new DataTransfer();
+    picked.forEach(f=>dt.items.add(f));
+    fileInput.files=dt.files;
+    renderThumbs();
+  }
+  function addFiles(list){
+    const problems=[];
+    [...list].forEach(file=>{
+      if(!OK_TYPES.includes(file.type)){
+        problems.push(file.name+' is not a JPG, PNG, WebP or MP4 file.');
+        return;
+      }
+      if(file.size>MAX_MB*1024*1024){
+        problems.push(file.name+' is larger than '+MAX_MB_LABEL+'.');
+        return;
+      }
+      if(picked.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))return;
+      if(picked.length>=MAX_FILES){
+        problems.push('You can add up to '+MAX_FILES+' files.');
+        return;
+      }
+      picked.push(file);
+    });
+    error('dsPhotoError',problems.join(' '));
+    syncFiles();
+  }
+  fileInput.addEventListener('change',()=>addFiles(fileInput.files));
+  thumbs.addEventListener('click',e=>{
+    const btn=e.target.closest('.ds-thumb-remove');
+    if(!btn)return;
+    picked.splice(Number(btn.dataset.index),1);
+    error('dsPhotoError','');
+    syncFiles();
+  });
+  $('dsChoose').addEventListener('click',()=>fileInput.click());
+  ['dragenter','dragover'].forEach(type=>drop.addEventListener(type,e=>{
+    e.preventDefault();
+    drop.classList.add('over');
+  }));
+  ['dragleave','drop'].forEach(type=>drop.addEventListener(type,e=>{
+    e.preventDefault();
+    drop.classList.remove('over');
+  }));
+  drop.addEventListener('drop',e=>{
+    if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files);
+  });
+
+  // Bring the top of the card into view when the step changes.
+  function focusWizard(){
+    const box=document.querySelector('.ds-wizard');
+    if(!box)return;
+    window.scrollTo({top:box.getBoundingClientRect().top+window.scrollY-70,behavior:'smooth'});
+  }
+
+  // Next checks the step it leaves, so errors sit on the right step.
+  nextBtn.addEventListener('click',()=>{
+    if(step===0&&!$('category').value){
+      error('dsCategoryError','Pick a category to continue.');
+      return;
+    }
+    if(step===1&&!description.value.trim()){
+      error('dsDescError','Please describe the problem.');
+      description.focus();
+      return;
+    }
+    setStep(step+1);
+    focusWizard();
+  });
+  backBtn.addEventListener('click',()=>{setStep(step-1);focusWizard();});
+
+  // After a successful submit, start again from step one.
+  const reset=()=>{
+    picked=[];
+    syncFiles();
+    $('category').value='';
+    wardSelect.value='';
+    wardInput.value='';
+    address.value='';
+    description.value='';
+    $('dsAddressCount').textContent='0';
+    $('dsDescCount').textContent='0';
+    cards.forEach(c=>c.setAttribute('aria-checked','false'));
+    ['dsCategoryError','dsWardError','dsAddressError','dsDescError','dsPhotoError'].forEach(id=>error(id,''));
+    setStep(0);
+  };
+  const success=$('successModal');
+  if(success){
+    new MutationObserver(()=>{if(success.classList.contains('open'))reset();})
+      .observe(success,{attributes:true,attributeFilter:['class']});
+  }
+})();
+  </script>
