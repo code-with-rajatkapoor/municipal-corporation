@@ -4403,162 +4403,158 @@ body:not(.officer-mode) #officerSectionBtn
     </section>
     <!-- ==================== 10. ANALYTICS ==================== -->
     <section class="page" id="analytics">
-     <div class="hero">
+     <div class="ds-home-hero">
       <div>
-       <div class="eyebrow">
+       <p class="ds-eyebrow">
         Service analytics
-       </div>
+       </p>
        <h1>
         Complaint Analytics
        </h1>
-       <p>
-        Operational metrics for civic issue management.
+       <p class="ds-hero-line">
+        Live numbers from the municipal complaint database.
        </p>
       </div>
      </div>
-     <div class="analytics">
-      <div class="card section">
-       <h3>
-        Monthly complaint trend
-       </h3>
-       <div class="bar-chart">
-        <div class="bar" style="height:48%">
+     <div class="ds-stats" id="analyticsStats">
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         Total
+        </span>
+        <i class="ds-dot">
+        </i>
+       </div>
+       <b class="ds-num" id="anTotal">
+        0
+       </b>
+      </div>
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         Pending
+        </span>
+        <i class="ds-dot pending">
+        </i>
+       </div>
+       <b class="ds-num" id="anPending">
+        0
+       </b>
+      </div>
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         In progress
+        </span>
+        <i class="ds-dot progress">
+        </i>
+       </div>
+       <b class="ds-num" id="anProgress">
+        0
+       </b>
+      </div>
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         Resolved
+        </span>
+        <i class="ds-dot resolved">
+        </i>
+       </div>
+       <b class="ds-num" id="anResolved">
+        0
+       </b>
+      </div>
+     </div>
+     <div class="an-grid">
+      <div class="ds-panel">
+       <div class="ds-panel-head">
+        <h2>
+         Monthly complaint trend
+        </h2>
+        <span class="ds-muted">
+         Last 6 months
+        </span>
+       </div>
+       <div class="an-legend">
+        <span>
+         <i class="an-key an-key--lime">
+         </i>
+         Received
+        </span>
+        <span>
+         <i class="an-key an-key--blue">
+         </i>
+         Resolved
+        </span>
+       </div>
+       <div class="an-bars" id="anTrend">
+        <div class="ds-skeleton" role="status" aria-label="Loading chart">
          <span>
-          May
          </span>
-        </div>
-        <div class="bar" style="height:62%">
          <span>
-          Jun
-         </span>
-        </div>
-        <div class="bar" style="height:55%">
-         <span>
-          Jul
-         </span>
-        </div>
-        <div class="bar" style="height:76%">
-         <span>
-          Aug
-         </span>
-        </div>
-        <div class="bar" style="height:88%">
-         <span>
-          Sep
          </span>
         </div>
        </div>
       </div>
-      <div class="card section">
-       <h3>
-        Resolution rate
-       </h3>
-       <div class="ring">
+      <div class="ds-panel">
+       <div class="ds-panel-head">
+        <h2>
+         Resolution rate
+        </h2>
        </div>
-       <p style="text-align:center;color:#718596;font-size:11px">
-        Average resolution time:
-        <b>
-         3.8 days
-        </b>
-       </p>
+       <div id="anRate">
+        <div class="ds-skeleton" role="status" aria-label="Loading rate">
+         <span>
+         </span>
+        </div>
+       </div>
       </div>
-      <div class="card section">
-       <h3>
-        Complaints by category
-       </h3>
-       <table class="table">
-        <tr>
-         <td>
-          🗑️ Garbage
-         </td>
-         <td>
-          24%
-         </td>
-        </tr>
-        <tr>
-         <td>
-          🛣️ Roads
-         </td>
-         <td>
-          18%
-         </td>
-        </tr>
-        <tr>
-         <td>
-          💡 Street Lights
-         </td>
-         <td>
-          14%
-         </td>
-        </tr>
-        <tr>
-         <td>
-          🚰 Water
-         </td>
-         <td>
-          12%
-         </td>
-        </tr>
-        <tr>
-         <td>
-          🚽 Drainage
-         </td>
-         <td>
-          10%
-         </td>
-        </tr>
-       </table>
+      <div class="ds-panel">
+       <div class="ds-panel-head">
+        <h2>
+         Complaints by category
+        </h2>
+       </div>
+       <div id="anCats">
+        <div class="ds-skeleton" role="status" aria-label="Loading categories">
+         <span>
+         </span>
+         <span>
+         </span>
+        </div>
+       </div>
       </div>
-      <div class="card section">
-       <h3>
-        Department workload
-       </h3>
-       <table class="table">
-        <tr>
-         <th>
-          Department
-         </th>
-         <th>
-          Open
-         </th>
-         <th>
-          Avg.
-         </th>
-        </tr>
-        <tr>
-         <td>
-          Sanitation
-         </td>
-         <td>
-          34
-         </td>
-         <td>
-          2.8d
-         </td>
-        </tr>
-        <tr>
-         <td>
-          Engineering
-         </td>
-         <td>
-          27
-         </td>
-         <td>
-          4.1d
-         </td>
-        </tr>
-        <tr>
-         <td>
-          Water
-         </td>
-         <td>
-          16
-         </td>
-         <td>
-          3.2d
-         </td>
-        </tr>
-       </table>
+      <div class="ds-panel">
+       <div class="ds-panel-head">
+        <h2>
+         Ward workload
+        </h2>
+       </div>
+       <div class="an-scroll">
+        <table class="an-table" id="anWards">
+         <thead>
+          <tr>
+           <th>
+            Ward
+           </th>
+           <th>
+            Open
+           </th>
+           <th>
+            Resolved
+           </th>
+          </tr>
+         </thead>
+         <tbody>
+          <tr>
+           <td colspan="3">
+            Loading…
+           </td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
       </div>
      </div>
     </section>
@@ -12105,5 +12101,370 @@ body.ds-shell #userWardMap .ward-label
   modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open');});
   document.querySelectorAll('[data-close="helpModal"]').forEach(b=>b.addEventListener('click',()=>modal.classList.remove('open')));
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))modal.classList.remove('open');});
+})();
+  </script>
+  <style>
+   /* Analytics panels. Charts are plain divs, so no chart theme is needed. */
+#analytics
+{
+  padding-bottom:24px
+}
+#analytics .ds-stats
+{
+  margin-bottom:14px
+}
+.an-grid
+{
+  display:grid;
+  gap:14px;
+  grid-template-columns:1fr
+}
+#analytics .ds-panel
+{
+  display:block;
+  padding:16px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface)
+}
+#analytics .ds-panel-head
+{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:14px
+}
+#analytics .ds-panel-head h2
+{
+  margin:0;
+  color:var(--ds-text);
+  font-size:15px
+}
+#analytics .ds-panel-head .ds-muted
+{
+  font-size:11px
+}
+.an-legend
+{
+  display:flex;
+  gap:14px;
+  margin:-4px 0 10px;
+  color:var(--ds-muted);
+  font-size:11px
+}
+.an-legend span
+{
+  display:inline-flex;
+  align-items:center;
+  gap:6px
+}
+.an-key
+{
+  width:10px;
+  height:10px;
+  border-radius:3px
+}
+.an-key--lime
+{
+  background:var(--ds-primary)
+}
+.an-key--blue
+{
+  background:var(--ds-info)
+}
+.an-bars
+{
+  display:flex;
+  align-items:flex-end;
+  gap:10px;
+  height:200px;
+  padding-top:6px
+}
+.an-col
+{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  gap:4px;
+  height:100%;
+  min-width:0
+}
+.an-pair
+{
+  display:flex;
+  align-items:flex-end;
+  gap:3px;
+  height:100%
+}
+.an-bar
+{
+  flex:1;
+  min-height:3px;
+  border-radius:6px 6px 2px 2px;
+  background:var(--ds-primary)
+}
+.an-bar--blue
+{
+  background:var(--ds-info)
+}
+.an-col small
+{
+  text-align:center;
+  color:var(--ds-faint);
+  font-size:10px
+}
+.an-rate
+{
+  display:grid;
+  gap:10px;
+  justify-items:center
+}
+.an-ring
+{
+  width:150px;
+  height:150px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  margin:4px auto
+}
+.an-ring:after
+{
+  content:attr(data-pct);
+  width:104px;
+  height:104px;
+  border-radius:50%;
+  background:var(--ds-surface);
+  display:grid;
+  place-items:center;
+  color:var(--ds-text);
+  font-size:24px;
+  font-weight:800
+}
+.an-rate p
+{
+  margin:0;
+  color:var(--ds-muted);
+  font-size:12px;
+  text-align:center
+}
+.an-rate b
+{
+  color:var(--ds-text)
+}
+.an-list
+{
+  display:grid;
+  gap:10px;
+  margin:0;
+  padding:0;
+  list-style:none
+}
+.an-list li
+{
+  display:grid;
+  gap:5px
+}
+.an-list-top
+{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  color:var(--ds-text);
+  font-size:12px
+}
+.an-list-top span
+{
+  color:var(--ds-muted)
+}
+.an-track
+{
+  height:8px;
+  border-radius:99px;
+  background:var(--ds-raised);
+  overflow:hidden
+}
+.an-track i
+{
+  display:block;
+  height:100%;
+  border-radius:99px;
+  background:var(--ds-primary)
+}
+.an-scroll
+{
+  overflow-x:auto
+}
+.an-table
+{
+  width:100%;
+  min-width:320px;
+  border-collapse:collapse
+}
+.an-table th,
+.an-table td
+{
+  text-align:left;
+  padding:10px 12px;
+  border-bottom:1px solid var(--ds-border);
+  font-size:12px;
+  white-space:nowrap
+}
+.an-table th
+{
+  background:var(--ds-raised);
+  color:var(--ds-muted);
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:.05em
+}
+.an-table td
+{
+  color:var(--ds-text)
+}
+.an-table td:first-child
+{
+  color:var(--ds-muted)
+}
+.an-table tr:last-child td
+{
+  border-bottom:0
+}
+@media(min-width:901px)
+{
+  .an-grid
+  {
+    grid-template-columns:1.35fr 1fr
+  }
+}
+  </style>
+  <!-- JavaScript 21 — Analytics from the complaint API -->
+  <script>
+   (function(){
+  'use strict';
+  const trend=document.getElementById('anTrend');
+  if(!trend)return;
+  const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function set(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+  function empty(el,text){
+    if(el)el.innerHTML='<div class="ds-empty"><div class="ds-empty-icon">📊</div><p>'+text+'</p></div>';
+  }
+  function statusOf(c){return String(c.status||'Pending').toLowerCase();}
+  function monthKey(d){return d.getFullYear()+'-'+d.getMonth();}
+
+  // Last six months, oldest first, so the chart never asks for future data.
+  function monthBuckets(){
+    const out=[];
+    const now=new Date();
+    for(let i=5;i>=0;i--){
+      const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+      out.push({label:MONTHS[d.getMonth()],received:0,resolved:0});
+    }
+    return out;
+  }
+
+  function renderTrend(list){
+    const buckets=monthBuckets();
+    const index={};
+    const now=new Date();
+    for(let i=5;i>=0;i--){
+      const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+      index[monthKey(d)]=5-i;
+    }
+    list.forEach(c=>{
+      const raw=c.created_at;
+      if(!raw)return;
+      const d=new Date(String(raw).includes('T')?raw:String(raw).replace(' ','T')+'Z');
+      if(isNaN(d.getTime()))return;
+      const slot=index[monthKey(d)];
+      if(slot===undefined)return;
+      buckets[slot].received+=1;
+      if(statusOf(c)==='resolved')buckets[slot].resolved+=1;
+    });
+    const peak=Math.max(1,...buckets.map(b=>b.received));
+    trend.innerHTML=buckets.map(b=>{
+      const h=Math.round(b.received/peak*100);
+      const rh=Math.round(b.resolved/peak*100);
+      return '<div class="an-col" title="'+esc(b.label)+': '+b.received+' received, '+b.resolved+' resolved">'
+        +'<div class="an-pair">'
+        +'<div class="an-bar" style="height:'+Math.max(h,b.received?6:2)+'%"></div>'
+        +'<div class="an-bar an-bar--blue" style="height:'+Math.max(rh,b.resolved?6:2)+'%"></div>'
+        +'</div><small>'+esc(b.label)+'</small></div>';
+    }).join('');
+  }
+
+  function renderRate(list){
+    const box=document.getElementById('anRate');
+    if(!box)return;
+    if(!list.length){empty(box,'No complaints yet, so there is no rate.');return;}
+    const resolved=list.filter(c=>statusOf(c)==='resolved').length;
+    const pct=Math.round(resolved/list.length*100);
+    box.innerHTML='<div class="an-rate"><div class="an-ring" data-pct="'+pct+'%" style="background:conic-gradient(var(--ds-primary) 0 '+pct+'%,var(--ds-raised) '+pct+'% 100%)"></div>'
+      +'<p><b>'+resolved+'</b> of <b>'+list.length+'</b> complaints are resolved</p></div>';
+  }
+
+  function renderCats(list){
+    const box=document.getElementById('anCats');
+    if(!box)return;
+    if(!list.length){empty(box,'No complaints yet, so there is no split.');return;}
+    const counts={};
+    list.forEach(c=>{const k=c.category||'Other';counts[k]=(counts[k]||0)+1;});
+    const rows=Object.keys(counts).map(k=>({name:k,count:counts[k]})).sort((a,b)=>b.count-a.count).slice(0,6);
+    const top=rows[0].count;
+    box.innerHTML='<ul class="an-list">'+rows.map(r=>{
+      const share=Math.round(r.count/list.length*100);
+      return '<li><div class="an-list-top"><b>'+esc(r.name)+'</b><span>'+r.count+' · '+share+'%</span></div>'
+        +'<div class="an-track"><i style="width:'+Math.round(r.count/top*100)+'%"></i></div></li>';
+    }).join('')+'</ul>';
+  }
+
+  function renderWards(list){
+    const body=document.querySelector('#anWards tbody');
+    if(!body)return;
+    if(!list.length){
+      body.innerHTML='<tr><td colspan="3">No complaints yet.</td></tr>';
+      return;
+    }
+    const map={};
+    list.forEach(c=>{
+      const w=c.ward||'Not given';
+      map[w]=map[w]||{open:0,resolved:0};
+      if(statusOf(c)==='resolved')map[w].resolved+=1;else map[w].open+=1;
+    });
+    const rows=Object.keys(map).map(w=>({ward:w,...map[w],total:map[w].open+map[w].resolved})).sort((a,b)=>b.total-a.total).slice(0,8);
+    body.innerHTML=rows.map(r=>'<tr><td>'+esc(r.ward)+'</td><td>'+r.open+'</td><td>'+r.resolved+'</td></tr>').join('');
+  }
+
+  function render(list){
+    set('anTotal',list.length);
+    set('anPending',list.filter(c=>statusOf(c)==='pending').length);
+    set('anProgress',list.filter(c=>statusOf(c)==='in progress').length);
+    set('anResolved',list.filter(c=>statusOf(c)==='resolved').length);
+    renderTrend(list);
+    renderRate(list);
+    renderCats(list);
+    renderWards(list);
+  }
+
+  async function load(){
+    try{
+      const data=await window.municipalApi.request('/api/complaints?role=officer');
+      render(data.complaints||[]);
+    }catch(err){
+      const msg=err&&err.message?err.message:'Cannot load analytics.';
+      empty(trend,msg);
+      empty(document.getElementById('anRate'),msg);
+      empty(document.getElementById('anCats'),msg);
+    }
+  }
+
+  document.addEventListener('click',e=>{
+    if(e.target.closest('[data-page="analytics"],[data-ds-page="analytics"]'))setTimeout(load,120);
+  });
+  load();
 })();
   </script>
