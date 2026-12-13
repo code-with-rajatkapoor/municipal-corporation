@@ -1334,6 +1334,296 @@ html[data-theme="dark"] body:before
 {
   color:var(--ds-muted)
 }
+/* ============ DARK APP SHELL ============ */
+body.ds-shell
+{
+  background:var(--ds-bg)
+}
+body.ds-shell .topbar
+{
+  min-height:64px;
+  height:auto;
+  gap:12px;
+  padding:10px 20px;
+  flex-wrap:wrap;
+  background:var(--ds-surface);
+  border-bottom:1px solid var(--ds-border);
+  box-shadow:none
+}
+body.ds-shell .brand
+{
+  color:var(--ds-text);
+  min-width:0
+}
+body.ds-shell .brand b
+{
+  font-size:14px;
+  color:var(--ds-text)
+}
+body.ds-shell .brand small
+{
+  display:block;
+  color:var(--ds-muted)
+}
+body.ds-shell .brand-mark
+{
+  width:36px;
+  height:36px;
+  border-radius:10px;
+  display:grid;
+  place-items:center;
+  font-size:16px;
+  color:var(--ds-primary);
+  background:var(--ds-primary-soft);
+  box-shadow:none;
+  animation:none
+}
+/* The old nav and tool row belong to the light screens (officer mode). */
+body.ds-shell .nav,body.ds-shell .feature-tools
+{
+  display:none!important
+}
+body.ds-shell #helpBtnTop,body.ds-shell #profileBtn
+{
+  display:none
+}
+body.ds-shell .user-chip
+{
+  margin-left:auto;
+  background:var(--ds-raised);
+  border:1px solid var(--ds-border);
+  color:var(--ds-text);
+  font-size:13px
+}
+body.ds-shell .user-chip .avatar
+{
+  background:var(--ds-primary);
+  color:var(--ds-on-primary);
+  font-weight:800
+}
+body.ds-shell .user-chip #logout.icon-btn
+{
+  min-width:44px;
+  min-height:44px;
+  display:grid;
+  place-items:center;
+  font-size:18px;
+  color:var(--ds-text);
+  border-radius:var(--ds-radius-sm)
+}
+body.ds-shell .user-chip #logout.icon-btn:hover
+{
+  background:var(--ds-border);
+  color:var(--ds-primary)
+}
+.ds-icon-btn
+{
+  display:inline-grid;
+  place-items:center;
+  min-width:44px;
+  min-height:44px;
+  padding:0;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:18px;
+  cursor:pointer
+}
+.ds-icon-btn:hover
+{
+  border-color:var(--ds-primary);
+  color:var(--ds-primary)
+}
+.ds-nav
+{
+  display:none;
+  align-items:center;
+  gap:4px
+}
+body.ds-shell .ds-nav
+{
+  display:flex
+}
+.ds-nav button
+{
+  min-height:44px;
+  padding:0 14px;
+  border:0;
+  border-radius:var(--ds-radius-sm);
+  background:transparent;
+  color:var(--ds-muted);
+  font-family:inherit;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer
+}
+.ds-nav button:hover
+{
+  background:var(--ds-raised);
+  color:var(--ds-text)
+}
+.ds-nav button.active
+{
+  background:var(--ds-primary-soft);
+  color:var(--ds-primary)
+}
+.ds-bottomnav
+{
+  display:none
+}
+/* Drawer and its backdrop */
+.ds-drawer
+{
+  position:fixed;
+  top:0;
+  left:0;
+  bottom:0;
+  z-index:80;
+  width:min(320px,86vw);
+  padding:16px 12px calc(16px + env(safe-area-inset-bottom));
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  overflow-y:auto;
+  background:var(--ds-surface);
+  border-right:1px solid var(--ds-border);
+  box-shadow:var(--ds-shadow);
+  transform:translateX(-100%);
+  transition:transform .22s ease
+}
+.ds-drawer[hidden]
+{
+  display:none
+}
+.ds-drawer.open
+{
+  transform:none
+}
+.ds-drawer-head
+{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:4px 6px 10px;
+  color:var(--ds-text);
+  font-size:15px
+}
+.ds-drawer a
+{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:48px;
+  padding:0 12px;
+  border-radius:var(--ds-radius-sm);
+  color:var(--ds-text);
+  font-size:14px;
+  font-weight:700;
+  text-decoration:none
+}
+.ds-drawer a:hover,body.ds-shell .ds-drawer a:focus-visible
+{
+  background:var(--ds-raised);
+  color:var(--ds-primary)
+}
+.ds-backdrop
+{
+  position:fixed;
+  inset:0;
+  z-index:70;
+  background:rgba(0,0,0,.55);
+  opacity:0;
+  transition:opacity .2s ease
+}
+.ds-backdrop[hidden]
+{
+  display:none
+}
+.ds-backdrop.open
+{
+  opacity:1
+}
+/* Visible keyboard focus on the new shell controls. */
+body.ds-shell :focus-visible,.ds-drawer :focus-visible,.ds-bottomnav button:focus-visible
+{
+  outline:2px solid var(--ds-primary);
+  outline-offset:2px
+}
+@media(max-width:900px)
+{
+  body.ds-shell .topbar
+  {
+    gap:8px;
+    padding:8px 14px
+  }
+  body.ds-shell .ds-menu-btn
+  {
+    order:1
+  }
+  body.ds-shell .brand
+  {
+    order:2;
+    flex:1 1 auto
+  }
+  /* Second row: the user chip with the avatar, name and logout. */
+  body.ds-shell .user-chip
+  {
+    order:3;
+    flex:0 1 auto;
+    margin-left:auto
+  }
+  body.ds-shell .ds-nav
+  {
+    display:none
+  }
+  body.ds-shell .ds-bottomnav
+  {
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    position:fixed;
+    left:0;
+    right:0;
+    bottom:0;
+    z-index:60;
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    background:var(--ds-surface);
+    border-top:1px solid var(--ds-border)
+  }
+  .ds-bottomnav button
+  {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    min-height:52px;
+    padding:4px 2px;
+    border:0;
+    border-radius:var(--ds-radius-sm);
+    background:transparent;
+    color:var(--ds-muted);
+    font-family:inherit;
+    font-size:10px;
+    font-weight:700;
+    cursor:pointer
+  }
+  .ds-bottomnav button span
+  {
+    font-size:20px;
+    line-height:1
+  }
+  .ds-bottomnav button.active
+  {
+    color:var(--ds-primary)
+  }
+  /* Room for the fixed bottom bar. */
+  body.ds-shell .dashboard
+  {
+    padding-bottom:calc(96px + env(safe-area-inset-bottom))
+  }
+}
   </style>
  </head>
  <body>
@@ -2736,6 +3026,27 @@ body:not(.officer-mode) #officerSectionBtn
       </small>
      </div>
     </div>
+    <button aria-expanded="false" aria-label="Open more pages" class="ds-icon-btn ds-menu-btn" id="dsMenuBtn" type="button">
+     ☰
+    </button>
+    <!-- Main navigation for the dark shell (desktop). The old .nav stays for officer mode. -->
+    <nav aria-label="Main" class="ds-nav">
+     <button class="active" data-page="home">
+      Home
+     </button>
+     <button data-page="complaints">
+      Complaints
+     </button>
+     <button data-page="new">
+      New
+     </button>
+     <button id="dsNavTrack" type="button">
+      Track
+     </button>
+     <button id="dsNavProfile" type="button">
+      Profile
+     </button>
+    </nav>
     <nav class="nav">
      <button class="active" data-page="home">
       Dashboard
@@ -2788,6 +3099,73 @@ body:not(.officer-mode) #officerSectionBtn
      </button>
     </div>
    </header>
+   <!-- Phone bottom bar: same five items as the desktop top bar. -->
+   <nav aria-label="Main pages" class="ds-bottomnav" id="dsBottomNav">
+    <button class="active" data-page="home" type="button">
+     <span aria-hidden="true">
+      ⌂
+     </span>
+     Home
+    </button>
+    <button data-page="complaints" type="button">
+     <span aria-hidden="true">
+      ☰
+     </span>
+     Complaints
+    </button>
+    <button data-page="new" type="button">
+     <span aria-hidden="true">
+      ＋
+     </span>
+     New
+    </button>
+    <button id="dsBottomTrack" type="button">
+     <span aria-hidden="true">
+      ⌖
+     </span>
+     Track
+    </button>
+    <button id="dsBottomProfile" type="button">
+     <span aria-hidden="true">
+      👤
+     </span>
+     Profile
+    </button>
+   </nav>
+   <div class="ds-backdrop" hidden="" id="dsBackdrop">
+   </div>
+   <!-- Drawer for the pages that do not fit in the main bar. -->
+   <aside aria-label="More pages" class="ds-drawer" hidden="" id="dsDrawer">
+    <div class="ds-drawer-head">
+     <b>
+      More pages
+     </b>
+     <button aria-label="Close menu" class="ds-icon-btn" id="dsDrawerClose" type="button">
+      ×
+     </button>
+    </div>
+    <a href="#" data-ds-page="map">
+     🗺️ Ward Map
+    </a>
+    <a href="#" data-ds-page="safety">
+     🧹 Safety &amp; Cleanliness
+    </a>
+    <a href="#" data-ds-page="analytics">
+     📊 Analytics
+    </a>
+    <a href="#" data-ds-page="garbagePickup">
+     🚛 Garbage Pickup
+    </a>
+    <a href="#" data-ds-page="municipalNews">
+     📰 Municipal News
+    </a>
+    <a href="#" data-ds-page="admin">
+     🛡️ Admin
+    </a>
+    <a href="#" id="dsDrawerOfficer">
+     👷 Officer Section
+    </a>
+   </aside>
    <main class="dashboard">
     <!-- ==================== 4. CITIZEN DASHBOARD ==================== -->
     <section class="page active" id="home">
@@ -5874,6 +6252,8 @@ const desc=document.getElementById('description');desc.addEventListener('input',
 
   // The officer screens reuse these renderers.
   window.complaintHtml={summary:summaryHtml,timeline:timelineHtml,evidence:evidenceHtml};
+  // The shell needs the newest complaint for the Track button.
+  window.citizenComplaints=function(){return lastList.slice();};
 
   // These rows are built after load, so handle their buttons here.
   document.addEventListener('click',e=>{
@@ -9490,5 +9870,90 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   });
 
   boot();
+})();
+  </script>
+  <!-- JavaScript 13 — Dark app shell: top bar, bottom nav and drawer -->
+  <script>
+   (function(){
+  'use strict';
+  const body=document.body;
+  const drawer=document.getElementById('dsDrawer');
+  const backdrop=document.getElementById('dsBackdrop');
+  const menuBtn=document.getElementById('dsMenuBtn');
+
+  function openDrawer(){
+    drawer.hidden=false;
+    backdrop.hidden=false;
+    requestAnimationFrame(()=>{drawer.classList.add('open');backdrop.classList.add('open');});
+    menuBtn.setAttribute('aria-expanded','true');
+    const first=drawer.querySelector('a,button');
+    if(first)first.focus();
+  }
+  function closeDrawer(){
+    drawer.classList.remove('open');
+    backdrop.classList.remove('open');
+    menuBtn.setAttribute('aria-expanded','false');
+    setTimeout(()=>{drawer.hidden=true;backdrop.hidden=true;},200);
+    menuBtn.focus();
+  }
+  if(menuBtn)menuBtn.addEventListener('click',()=>{drawer.hidden?openDrawer():closeDrawer();});
+  if(backdrop)backdrop.addEventListener('click',closeDrawer);
+  document.getElementById('dsDrawerClose').addEventListener('click',closeDrawer);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.hidden)closeDrawer();});
+
+  // Drawer links open the page, then the drawer closes.
+  drawer.querySelectorAll('[data-ds-page]').forEach(link=>{
+    link.addEventListener('click',e=>{
+      e.preventDefault();
+      const target=link.dataset.dsPage;
+      closeDrawer();
+      if(typeof page==='function')page(target);
+    });
+  });
+  document.getElementById('dsDrawerOfficer').addEventListener('click',e=>{
+    e.preventDefault();
+    closeDrawer();
+    document.getElementById('officerSectionBtn').click();
+  });
+
+  // Track opens the newest complaint; it needs a real complaint code.
+  function trackLatest(){
+    const list=(typeof window.citizenComplaints==='function')?window.citizenComplaints():[];
+    if(!list.length){if(typeof toast==='function')toast('No complaints to track yet.');return;}
+    document.getElementById('trackModal').classList.add('open');
+    if(typeof window.showComplaintTrack==='function')window.showComplaintTrack(list[0].complaint_code);
+  }
+  document.getElementById('dsNavTrack').addEventListener('click',trackLatest);
+  document.getElementById('dsBottomTrack').addEventListener('click',trackLatest);
+  const openProfile=()=>document.getElementById('profileBtn').click();
+  document.getElementById('dsNavProfile').addEventListener('click',openProfile);
+  document.getElementById('dsBottomProfile').addEventListener('click',openProfile);
+
+  // Keep the lime active state in step with page changes.
+  function markActive(name){
+    document.querySelectorAll('#dsBottomNav button').forEach(b=>{
+      b.classList.toggle('active',b.dataset.page===name);
+      b.setAttribute('aria-current',b.dataset.page===name?'page':'false');
+    });
+    document.querySelectorAll('.ds-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+  }
+  const basePage=window.page;
+  window.page=function(name){
+    const result=basePage.apply(this,arguments);
+    if(name!=='track'&&name!=='profile')markActive(name);
+    return result;
+  };
+
+  // The dark shell is for citizens. Officer mode keeps its own older bar.
+  const baseLaunch=window.launchApp;
+  if(typeof baseLaunch==='function'){
+    window.launchApp=function(role){
+      baseLaunch.apply(this,arguments);
+      body.classList.toggle('ds-shell',role!=='officer');
+      markActive('home');
+    };
+  }
+  const logoutBtn=document.getElementById('logout');
+  if(logoutBtn)logoutBtn.addEventListener('click',()=>body.classList.remove('ds-shell'));
 })();
   </script>
