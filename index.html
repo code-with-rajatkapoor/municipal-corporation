@@ -4740,203 +4740,117 @@ body:not(.officer-mode) #officerSectionBtn
     </div>
     <!-- ==================== 12. REQUEST GARBAGE PICKUP ==================== -->
     <section class="page citizen-only" id="garbagePickup">
-     <div class="garbage-pickup-page">
-      <div class="garbage-hero">
-       <div class="garbage-hero-content">
-        <div>
-         <span class="garbage-badge">
-          🗑️ CLEAN CITY SERVICE
-         </span>
-         <h1>
-          Request Garbage Pickup
-         </h1>
-         <p>
-          Tell the municipal team where garbage needs to be collected. Add your area details, landmark and photo evidence so the pickup team can locate the spot quickly.
-         </p>
-        </div>
-        <div class="garbage-hero-icon">
-         🚛
-        </div>
-       </div>
+     <div class="ds-home-hero">
+      <div>
+       <p class="ds-eyebrow">
+        Garbage pickup
+       </p>
+       <h1>
+        Request Garbage Pickup
+       </h1>
+       <p class="ds-hero-line">
+        Tell the ward team where waste needs to be collected. The request is saved in the portal database.
+       </p>
       </div>
-      <div class="garbage-layout">
-       <div class="garbage-card">
-        <h3>
-         Pickup Request Details
-        </h3>
-        <div class="sub">
-         Provide accurate location information and a short description of the garbage issue.
-        </div>
-        <form id="garbagePickupForm">
-         <div class="garbage-form-grid">
-          <div class="input-group">
-           <label for="garbageArea">
-            Area / Locality
-           </label>
-           <input id="garbageArea" placeholder="e.g. Civil Lines" required=""/>
-          </div>
-          <div class="input-group">
-           <label for="garbageWard">
-            Ward Number / Name
-           </label>
-           <input id="garbageWard" placeholder="e.g. Ward 12" required=""/>
-          </div>
-          <div class="input-group">
-           <label for="garbageLandmark">
-            Nearest Landmark
-           </label>
-           <input id="garbageLandmark" placeholder="e.g. Near City Park Gate" required=""/>
-          </div>
-          <div class="input-group">
-           <label for="garbageType">
-            Garbage Type
-           </label>
-           <select id="garbageType">
-            <option>
-             Household / Mixed Waste
-            </option>
-            <option>
-             Wet Waste
-            </option>
-            <option>
-             Dry Waste
-            </option>
-            <option>
-             Construction Debris
-            </option>
-            <option>
-             Overflowing Community Bin
-            </option>
-            <option>
-             Market / Commercial Waste
-            </option>
-            <option>
-             Other
-            </option>
-           </select>
-          </div>
-          <div class="input-group full">
-           <label for="garbageRequest">
-            Pickup Request
-           </label>
-           <textarea id="garbageRequest" placeholder="Describe where the garbage is, approximate quantity, how long it has been there, and any useful details..." required="" rows="4"></textarea>
-          </div>
-          <div class="full">
-           <label style="display:block;font-size:12px;font-weight:800;margin-bottom:7px">
-            Location Information
-           </label>
-           <div class="garbage-location-strip">
-            <div class="garbage-location-pill">
-             <span>
-              Selected Area
-             </span>
-             <strong id="garbageLocationArea">
-              Will be filled from your request
-             </strong>
-            </div>
-            <div class="garbage-location-pill">
-             <span>
-              Ward / Landmark
-             </span>
-             <strong id="garbageLocationWard">
-              Add ward and landmark above
-             </strong>
-            </div>
-           </div>
-          </div>
-          <div class="full">
-           <label class="garbage-upload" for="garbageEvidence">
-            <div class="garbage-upload-top">
-             <div class="garbage-upload-icon">
-              📷
-             </div>
-             <div>
-              <strong>
-               Upload image evidence
-              </strong>
-              <small>
-               Add up to 5 photos of the garbage spot for faster identification.
-              </small>
-             </div>
-            </div>
-            <input accept="image/*" hidden="" id="garbageEvidence" multiple="" type="file"/>
-            <div class="garbage-preview" id="garbagePreview">
-            </div>
-           </label>
-          </div>
-         </div>
-         <div class="garbage-submit-row">
-          <span class="garbage-note">
-           Please avoid uploading personal or sensitive information in photos.
-          </span>
-          <button class="primary" type="submit">
-           🚛 Submit Pickup Request
-          </button>
-         </div>
-         <div class="garbage-success" id="garbageSuccess">
-          ✅ Pickup request submitted successfully. Your request ID is
-          <strong id="garbageRequestId">
-          </strong>
-          .
-         </div>
-        </form>
-       </div>
-       <aside class="garbage-call-panel">
-        <h3>
-         Need an urgent pickup?
-        </h3>
-        <p>
-         Call any pickup help number below. These are demo numbers and can be replaced with official municipal contacts.
+     </div>
+     <div class="ds-panel ds-form-panel">
+      <form id="garbagePickupForm" novalidate="">
+       <div class="ds-field">
+        <label for="garbageDate">
+         Pickup date
+        </label>
+        <input id="garbageDate" type="date"/>
+        <p class="ds-field-error" id="garbageDate-error" role="alert">
         </p>
-        <div class="garbage-call-list">
-         <a class="garbage-call" href="tel:18001803010">
-          <div class="garbage-call-icon">
-           📞
-          </div>
-          <div>
-           <small>
-            Pickup Helpline 1
-           </small>
-           <strong>
-            1800-180-3010
-           </strong>
-          </div>
-         </a>
-         <a class="garbage-call" href="tel:05122553011">
-          <div class="garbage-call-icon">
-           ☎️
-          </div>
-          <div>
-           <small>
-            Municipal Control Room
-           </small>
-           <strong>
-            0512-255-3011
-           </strong>
-          </div>
-         </a>
-         <a class="garbage-call" href="tel:9450003012">
-          <div class="garbage-call-icon">
-           📱
-          </div>
-          <div>
-           <small>
-            Garbage Pickup Team
-           </small>
-           <strong>
-            94500-03012
-           </strong>
-          </div>
-         </a>
+       </div>
+       <div class="ds-field">
+        <label for="garbageSlot">
+         Time slot
+        </label>
+        <select id="garbageSlot">
+         <option>
+          09:00 – 11:00
+         </option>
+         <option>
+          11:00 – 13:00
+         </option>
+         <option>
+          15:00 – 17:00
+         </option>
+         <option>
+          17:00 – 19:00
+         </option>
+        </select>
+       </div>
+       <div class="ds-field">
+        <label for="garbageAddress">
+         Address
+        </label>
+        <input id="garbageAddress" maxlength="160" placeholder="House / street / landmark" type="text"/>
+        <p class="ds-field-error" id="garbageAddress-error" role="alert">
+        </p>
+       </div>
+       <div class="ds-field">
+        <label for="garbageNotes">
+         Notes (optional)
+        </label>
+        <textarea id="garbageNotes" maxlength="300" placeholder="Type of waste, approximate quantity, how long it has been there..." rows="3"></textarea>
+        <div class="ds-count">
+         <span id="garbageNotesCount">
+          0
+         </span>
+         /300
         </div>
-        <div class="garbage-tip">
-         💡
-         <strong>
-          Tip:
-         </strong>
-         Mention a nearby shop, school, park, road crossing or other visible landmark when calling for pickup.
+       </div>
+       <div class="ds-field">
+        <label for="garbageEvidence">
+         Photo (optional)
+        </label>
+        <div class="ds-drop ds-drop--small">
+         <p>
+          <b>
+           Add one photo
+          </b>
+          <br/>
+          JPG, PNG or WebP, up to 5 MB
+         </p>
+         <button class="ds-btn ds-btn--secondary" id="garbageChoose" type="button">
+          Choose photo
+         </button>
+         <input accept="image/jpeg,image/png,image/webp" class="ds-file" id="garbageEvidence" type="file"/>
         </div>
-       </aside>
+        <p class="ds-field-error" id="garbageEvidence-error" role="alert">
+        </p>
+        <div class="ds-thumbs" id="garbagePreview">
+        </div>
+        <p class="ds-hint">
+         The pickup record does not store photos yet. The picture stays in this browser.
+        </p>
+       </div>
+       <div class="ds-wizard-actions">
+        <button class="ds-btn ds-btn--primary" id="garbageSubmit" type="submit">
+         Submit pickup request
+        </button>
+       </div>
+      </form>
+      <!-- Shown after the server accepts the request. -->
+      <div class="ds-success" hidden="" id="garbageSuccess">
+       <div aria-hidden="true" class="ds-empty-icon">
+        ✅
+       </div>
+       <h2>
+        Pickup request sent
+       </h2>
+       <p>
+        Reference
+        <b id="garbageRequestId">
+        </b>
+       </p>
+       <p id="garbageSummary">
+       </p>
+       <button class="ds-btn ds-btn--secondary" id="garbageAgain" type="button">
+        Request another pickup
+       </button>
       </div>
      </div>
     </section>
@@ -8769,7 +8683,7 @@ body.officer-mode #emergencyNavBtn
   </style>
   <!-- JavaScript 10 — Garbage pickup request form and evidence preview -->
   <script id="garbage-pickup-script">
-   (function(){const form=document.getElementById('garbagePickupForm');if(!form)return;const area=document.getElementById('garbageArea'),ward=document.getElementById('garbageWard'),landmark=document.getElementById('garbageLandmark'),areaOut=document.getElementById('garbageLocationArea'),wardOut=document.getElementById('garbageLocationWard'),fileInput=document.getElementById('garbageEvidence'),preview=document.getElementById('garbagePreview');function sync(){areaOut.textContent=area.value.trim()||'Will be filled from your request';wardOut.textContent=(ward.value.trim()||'Ward not added')+' • '+(landmark.value.trim()||'Landmark not added')}[area,ward,landmark].forEach(e=>e.addEventListener('input',sync));fileInput.addEventListener('change',()=>{preview.innerHTML='';Array.from(fileInput.files).slice(0,5).forEach(f=>{if(!f.type.startsWith('image/'))return;const img=document.createElement('img');img.alt='Garbage evidence preview';img.src=URL.createObjectURL(f);preview.appendChild(img)});if(fileInput.files.length>5)toast('Only the first 5 images will be used for the demo request.')});form.addEventListener('submit',e=>{e.preventDefault();const id='GCP-'+new Date().getFullYear()+'-'+String(Math.floor(100000+Math.random()*900000));document.getElementById('garbageRequestId').textContent=id;document.getElementById('garbageSuccess').classList.add('show');toast('Garbage pickup request submitted')});})();
+   <!-- The garbage form now talks to POST /api/pickups (JavaScript 18). -->
   </script>
   <!-- JavaScript 11 — OTP verification and role-access protection -->
   <script id="role-access-upgrade-script">
@@ -10965,6 +10879,46 @@ body.ds-shell #userWardMap .ward-label
     grid-template-columns:1fr 1fr
   }
 }
+/* ============ GARBAGE PICKUP FORM ============ */
+.ds-form-panel
+{
+  max-width:680px
+}
+.ds-drop--small
+{
+  padding:18px 14px
+}
+.ds-success
+{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  padding:24px 12px;
+  text-align:center
+}
+.ds-success[hidden]
+{
+  display:none
+}
+.ds-success h2
+{
+  margin:0;
+  color:var(--ds-text);
+  font-size:20px
+}
+.ds-success p
+{
+  margin:0;
+  color:var(--ds-muted);
+  font-size:14px
+}
+.ds-success b
+{
+  color:var(--ds-primary);
+  font-variant-numeric:tabular-nums
+}
+
 
 
 /* ============ TRACK WINDOW (DARK) ============ */
@@ -11586,5 +11540,104 @@ body.ds-shell #userWardMap .ward-label
 
   // Keep the skeleton for a moment so the page never jumps in empty.
   setTimeout(render,250);
+})();
+  </script>
+  <!-- JavaScript 18 — Garbage pickup form -->
+  <script>
+   (function(){
+  'use strict';
+  const form=document.getElementById('garbagePickupForm');
+  if(!form)return;
+  const date=document.getElementById('garbageDate');
+  const slot=document.getElementById('garbageSlot');
+  const address=document.getElementById('garbageAddress');
+  const notes=document.getElementById('garbageNotes');
+  const fileInput=document.getElementById('garbageEvidence');
+  const preview=document.getElementById('garbagePreview');
+  const submit=document.getElementById('garbageSubmit');
+  const success=document.getElementById('garbageSuccess');
+
+  function error(id,msg){const el=document.getElementById(id);if(el)el.textContent=msg||'';}
+  function today(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
+  date.min=today();
+
+  notes.addEventListener('input',()=>{document.getElementById('garbageNotesCount').textContent=String(notes.value.length);});
+
+  // One optional photo, checked here so a bad file never reaches the request.
+  let photo=null;
+  function renderPreview(){
+    preview.innerHTML=photo?'<div class="ds-thumb"><img alt="Pickup photo" src="'+URL.createObjectURL(photo)+'">'
+      +'<button aria-label="Remove photo" class="ds-thumb-remove" id="garbageRemovePhoto" type="button">×</button></div>':'';
+  }
+  fileInput.addEventListener('change',()=>{
+    const file=fileInput.files[0];
+    if(!file)return;
+    const ok=['image/jpeg','image/png','image/webp'].includes(file.type);
+    if(!ok){error('garbageEvidence-error',file.name+' is not a JPG, PNG or WebP file.');photo=null;fileInput.value='';renderPreview();return;}
+    if(file.size>5*1024*1024){error('garbageEvidence-error',file.name+' is larger than 5 MB.');photo=null;fileInput.value='';renderPreview();return;}
+    error('garbageEvidence-error','');
+    photo=file;
+    renderPreview();
+  });
+  preview.addEventListener('click',e=>{
+    if(!e.target.closest('#garbageRemovePhoto'))return;
+    photo=null;
+    fileInput.value='';
+    renderPreview();
+  });
+  document.getElementById('garbageChoose').addEventListener('click',()=>fileInput.click());
+
+  function resetForm(){
+    form.reset();
+    photo=null;
+    renderPreview();
+    document.getElementById('garbageNotesCount').textContent='0';
+    ['garbageDate-error','garbageAddress-error','garbageEvidence-error'].forEach(id=>error(id,''));
+    date.min=today();
+    submit.disabled=false;
+    submit.textContent='Submit pickup request';
+  }
+
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    error('garbageDate-error','');
+    error('garbageAddress-error','');
+    let ok=true;
+    if(!date.value){error('garbageDate-error','Pick a pickup date.');ok=false;}
+    else if(date.value<today()){error('garbageDate-error','The pickup date cannot be in the past.');ok=false;}
+    if(!address.value.trim()){error('garbageAddress-error','Add the pickup address.');ok=false;}
+    if(!ok){(date.value?address:date).focus();return;}
+
+    const label=submit.textContent;
+    submit.disabled=true;
+    submit.textContent='Sending…';
+    const user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
+    try{
+      const data=await window.municipalApi.request('/api/pickups',{method:'POST',body:{
+        address:address.value.trim()+(notes.value.trim()?' — '+notes.value.trim():''),
+        wasteType:notes.value.trim()||'General waste',
+        scheduledDate:date.value+' '+slot.value,
+        citizenEmail:user&&user.email?user.email:''
+      }});
+      const p=data.pickup||{};
+      document.getElementById('garbageRequestId').textContent='GCP-'+String(p.id||'').padStart(4,'0');
+      document.getElementById('garbageSummary').textContent='Pickup on '+date.value+' between '+slot.value+'.';
+      form.hidden=true;
+      success.hidden=false;
+    }catch(err){
+      error('garbageAddress-error',err.message||'Could not send the request. Try again.');
+      submit.disabled=false;
+      submit.textContent=label;
+      return;
+    }
+    submit.disabled=false;
+    submit.textContent=label;
+  });
+
+  document.getElementById('garbageAgain').addEventListener('click',()=>{
+    success.hidden=true;
+    form.hidden=false;
+    resetForm();
+  });
 })();
   </script>
