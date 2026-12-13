@@ -4779,7 +4779,7 @@ body:not(.officer-mode) #officerSectionBtn
       <h3>
        Role separation
       </h3>
-      <p style="color:#718596;font-size:12px;line-height:1.6">
+      <p style="color:var(--ds-muted);font-size:12px;line-height:1.6">
        Admin access on this portal is limited to citizen/user-related information. Officer assignments, field visits, work updates, evidence verification and officer analytics are not available here. Use the separate
        <b>
         Officer Section
@@ -9906,12 +9906,14 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     const date=fmtDate(c.created_at);
     if(date)parts.push('Submitted '+date);
     const files=(c.evidence_urls||[]).length;
-    return '<div class="complaint officer-complaint-row" data-code="'+esc(c.complaint_code)+'">'
-      +'<div class="cicon">'+(ICONS[c.category]||'📄')+'</div>'
-      +'<main><b>'+esc(c.complaint_code)+'</b><span>'+esc(parts.join(' • '))+'</span>'
-      +'<span class="officer-evidence-count">📎 '+files+' evidence file'+(files===1?'':'s')+'</span></main>'
-      +'<span class="status '+statusClass(c.status)+'">'+esc(c.status||'Pending')+'</span>'
-      +'<button class="primary officer-open-complaint" type="button">Open</button></div>';
+    const kind=statusClass(c.status);
+    const meta=[c.ward,c.category].filter(Boolean).join(' • ');
+    return '<div class="officer-row-card" data-code="'+esc(c.complaint_code)+'">'
+      +'<div class="oc-top"><b>'+esc(c.complaint_code)+'</b>'
+      +'<span class="admin-badge admin-badge--'+kind+'">'+esc(c.status||'Pending')+'</span></div>'
+      +'<p class="oc-line">'+(ICONS[c.category]||'📄')+' '+esc(meta||'Civic complaint')+'</p>'
+      +'<div class="oc-bottom"><span class="oc-meta">'+(date?'Submitted '+esc(date)+' · ':'')+'📎 '+files+' file'+(files===1?'':'s')+'</span>'
+      +'<button class="officer-open-complaint" type="button">Open</button></div></div>';
   }
 
   function fillStats(list,prefix){
@@ -9977,7 +9979,8 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   document.addEventListener('click',e=>{
     const btn=e.target.closest('.officer-open-complaint');
     if(!btn)return;
-    const code=btn.closest('.complaint').dataset.code;
+    const row=btn.closest('[data-code]');
+    const code=row?row.dataset.code:'';
     const list=window.__officerComplaints||[];
     showDetail(list.find(c=>c.complaint_code===code)||null);
   });
@@ -13384,7 +13387,7 @@ body.ds-shell #userWardMap .ward-label
   document.addEventListener('click',e=>{
     const btn=e.target.closest('.officer-open-complaint');
     if(!btn)return;
-    const row=btn.closest('.complaint');
+    const row=btn.closest('[data-code]');
     const code=row?row.dataset.code:'';
     const c=(window.__officerComplaints||[]).find(x=>x.complaint_code===code);
     if(!c||!citizen)return;
@@ -13456,5 +13459,156 @@ body.ds-shell #userWardMap .ward-label
   background:rgba(248,113,113,.12);
   color:var(--ds-danger);
   font-size:12px
+}
+  </style>
+  <style>
+   /* Officer cards that sit outside the officer page still need the dark look. */
+.officer-profile-card,
+.officer-only.card.section
+{
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface);
+  color:var(--ds-text);
+  padding:16px
+}
+.officer-profile-card h2,
+.officer-only.card.section h3
+{
+  color:var(--ds-text)
+}
+.officer-profile-card p,
+.officer-profile-card .muted,
+.officer-only.card.section p,
+.officer-only.card.section .muted
+{
+  color:var(--ds-muted)
+}
+.officer-profile-card .eyebrow,
+.officer-only.card.section .eyebrow
+{
+  color:var(--ds-primary)
+}
+.officer-profile-card .avatar
+{
+  background:var(--ds-primary);
+  color:var(--ds-on-primary)
+}
+.officer-id-box
+{
+  padding:10px 14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.officer-id-box span
+{
+  color:var(--ds-muted);
+  font-size:10px;
+  letter-spacing:.06em
+}
+.officer-id-box strong
+{
+  color:var(--ds-text)
+}
+.officer-only.card.section .quick button
+{
+  min-height:44px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  text-align:left
+}
+.officer-only.card.section .quick button:hover
+{
+  border-color:var(--ds-primary)
+}
+.officer-only.card.section .quick button b
+{
+  color:var(--ds-text)
+}
+.officer-only.card.section .quick button span
+{
+  color:var(--ds-muted)
+}
+  </style>
+  <style>
+   /* Officer list rows: one card per complaint, readable on a phone. */
+.officer-row-card
+{
+  display:grid;
+  gap:8px;
+  padding:12px;
+  margin-bottom:8px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  min-width:0
+}
+.officer-row-card .oc-top
+{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px
+}
+.officer-row-card .oc-top b
+{
+  color:var(--ds-text);
+  font-size:13px;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+.officer-row-card .oc-line
+{
+  margin:0;
+  color:var(--ds-muted);
+  font-size:12px;
+  line-height:1.45;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+.officer-row-card .oc-bottom
+{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px
+}
+.officer-row-card .oc-meta
+{
+  color:var(--ds-faint);
+  font-size:11px;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+.officer-row-card .admin-badge
+{
+  flex:none
+}
+.officer-row-card .officer-open-complaint
+{
+  flex:none;
+  min-height:44px;
+  min-width:64px;
+  padding:8px 14px;
+  border:0;
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-primary);
+  color:var(--ds-on-primary);
+  font-weight:800;
+  font-size:12px;
+  cursor:pointer
+}
+.officer-row-card .officer-open-complaint:focus-visible
+{
+  outline:2px solid var(--ds-text);
+  outline-offset:2px
 }
   </style>
