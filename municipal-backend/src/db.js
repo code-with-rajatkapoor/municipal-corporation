@@ -70,12 +70,47 @@ db.exec(`
     status TEXT DEFAULT 'Scheduled',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS complaint_feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    complaint_id INTEGER NOT NULL,
+    citizen_email TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    comment TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(complaint_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS correction_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    complaint_id INTEGER NOT NULL,
+    citizen_email TEXT NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT DEFAULT 'Pending',
+    admin_note TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS officer_replies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    complaint_id INTEGER NOT NULL,
+    officer_email TEXT NOT NULL,
+    officer_name TEXT,
+    message TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 // Older database files do not have the evidence_urls column yet.
 const complaintColumns = db.prepare('PRAGMA table_info(complaints)').all().map((column) => column.name);
 if (!complaintColumns.includes('evidence_urls')) {
   db.exec('ALTER TABLE complaints ADD COLUMN evidence_urls TEXT');
+}
+
+// Older database files do not have photo_url on pickups yet.
+const pickupColumns = db.prepare('PRAGMA table_info(pickups)').all().map((column) => column.name);
+if (!pickupColumns.includes('photo_url')) {
+  db.exec('ALTER TABLE pickups ADD COLUMN photo_url TEXT');
 }
 
 // Older database files do not have ward, department or active on users yet.
@@ -281,12 +316,12 @@ async function updateComplaintStatus({ id, status, officerResponse, officerId, o
 }
 
 // --- Pickup Helper Functions ---
-async function schedulePickup({ address, wasteType, scheduledDate, citizenEmail }) {
+async function schedulePickup({ address, wasteType, scheduledDate, citizenEmail, photoUrl }) {
   const stmt = db.prepare(`
-    INSERT INTO pickups (address, waste_type, scheduled_date, citizen_email)
-    VALUES (?, ?, ?, ?)
+    INSERT INTO pickups (address, waste_type, scheduled_date, citizen_email, photo_url)
+    VALUES (?, ?, ?, ?, ?)
   `);
-  const info = stmt.run(address, wasteType, scheduledDate, citizenEmail || null);
+  const info = stmt.run(address, wasteType, scheduledDate, citizenEmail || null, photoUrl || null);
   return db.prepare('SELECT * FROM pickups WHERE id = ?').get(info.lastInsertRowid);
 }
 
@@ -309,6 +344,64 @@ async function getAdminStats() {
   return { totalComplaints: total, pending, inProgress, resolved };
 }
 
+// --- Feedback on resolved complaints ---
+function addFeedback({ complaintId, citizenEmail, rating, comment }) {
+  const stmt = db.prepare(`
+    INSERT INTO complaint_feedback (complaint_id, citizen_email, rating, comment)
+    VALUES (?, ?, ?, ?)
+  `);
+  const info = stmt.run(complaintId, citizenEmail, rating, comment || null);
+  return db.prepare('SELECT * FROM complaint_feedback WHERE id = ?').get(info.lastInsertRowid);
+}
+
+function getFeedback(complaintId) {
+  return db.prepare('SELECT * FROM complaint_feedback WHERE complaint_id = ?').get(complaintId) || null;
+}
+
+// --- Correction requests ---
+function addCorrection({ complaintId, citizenEmail, message }) {
+  const stmt = db.prepare(`
+    INSERT INTO correction_requests (complaint_id, citizen_email, message)
+    VALUES (?, ?, ?)
+  `);
+  const info = stmt.run(complaintId, citizenEmail, message);
+  return db.prepare('SELECT * FROM correction_requests WHERE id = ?').get(info.lastInsertRowid);
+}
+
+function getCorrections({ citizenEmail, all }) {
+  if (all) {
+    return db.prepare('SELECT * FROM correction_requests ORDER BY created_at DESC').all();
+  }
+  return db.prepare('SELECT * FROM correction_requests WHERE citizen_email = ? ORDER BY created_at DESC').all(citizenEmail);
+}
+
+function updateCorrection(id, { status, adminNote }) {
+  const fields = [];
+  const params = [];
+  if (status !== undefined) { fields.push('status = ?'); params.push(status); }
+  if (adminNote !== undefined) { fields.push('admin_note = ?'); params.push(adminNote); }
+  if (!fields.length) return db.prepare('SELECT * FROM correction_requests WHERE id = ?').get(id);
+  params.push(id);
+  db.prepare('UPDATE correction_requests SET ' + fields.join(', ') + ' WHERE id = ?').run(...params);
+  return db.prepare('SELECT * FROM correction_requests WHERE id = ?').get(id);
+}
+
+// --- Officer replies ---
+function addReply({ complaintId, officerEmail, officerName, message }) {
+  const stmt = db.prepare(`
+    INSERT INTO officer_replies (complaint_id, officer_email, officer_name, message)
+    VALUES (?, ?, ?, ?)
+  `);
+  const info = stmt.run(complaintId, officerEmail, officerName || null, message);
+  // Keep officer_response as the latest reply on the complaint.
+  db.prepare('UPDATE complaints SET officer_response = ? WHERE id = ?').run(message, complaintId);
+  return db.prepare('SELECT * FROM officer_replies WHERE id = ?').get(info.lastInsertRowid);
+}
+
+function getReplies(complaintId) {
+  return db.prepare('SELECT * FROM officer_replies WHERE complaint_id = ? ORDER BY created_at ASC').all(complaintId);
+}
+
 // Export database instance and helper functions required by server.js
 module.exports = {
   db,
@@ -326,5 +419,12 @@ module.exports = {
   getOfficers,
   createOfficer,
   updateOfficer,
-  bootstrapAdmin
+  bootstrapAdmin,
+  addFeedback,
+  getFeedback,
+  addCorrection,
+  getCorrections,
+  updateCorrection,
+  addReply,
+  getReplies
 };

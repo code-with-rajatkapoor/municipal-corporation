@@ -144,6 +144,25 @@ const pickupSchema = z.object({
   }, 'Enter a valid date that is not in the past.')
 });
 
+const feedbackSchema = z.object({
+  rating: z.coerce.number().int().min(1, 'Rating must be 1 to 5.').max(5, 'Rating must be 1 to 5.'),
+  comment: z.string().trim().max(1000, 'Comment is too long.').optional()
+});
+
+const correctionSchema = z.object({
+  complaintId: z.coerce.number().int().positive('Complaint id is required.'),
+  message: z.string().trim().min(1, 'Message is required.').max(2000, 'Message is too long.')
+});
+
+const correctionUpdateSchema = z.object({
+  status: z.enum(['Approved', 'Rejected'], { errorMap: () => ({ message: 'Status must be Approved or Rejected.' }) }),
+  adminNote: z.string().trim().max(1000, 'Note is too long.').optional()
+});
+
+const replySchema = z.object({
+  message: z.string().trim().min(1, 'Message is required.').max(2000, 'Message is too long.')
+});
+
 // Remove saved files, for example when the request is rejected.
 async function removeFiles(files) {
   if (!files || !files.length) return;
@@ -313,10 +332,11 @@ app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'adm
 });
 
 // --- Pickups Routes ---
-app.post('/api/pickups', requireAuth, validate(pickupSchema), async (req, res, next) => {
+app.post('/api/pickups', requireAuth, upload.single('photo'), validate(pickupSchema), async (req, res, next) => {
   try {
     const { address, wasteType, scheduledDate } = req.body;
-    const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail: req.user.email });
+    const photoUrl = req.file ? `/uploads/${req.file.filename}` : null;
+    const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail: req.user.email, photoUrl });
     res.status(201).json({ ok: true, pickup });
   } catch (err) {
     next(err);
@@ -327,6 +347,106 @@ app.get('/api/pickups', requireAuth, async (req, res, next) => {
   try {
     const pickups = await db.getPickups(req.user.email, req.user.role);
     res.status(200).json({ ok: true, pickups });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Feedback on a resolved complaint ---
+app.post('/api/complaints/:id/feedback', requireAuth, validate(feedbackSchema), async (req, res, next) => {
+  try {
+    const complaint = db.getComplaintById ? db.getComplaintById(req.params.id) : null;
+    // Fall back to a direct lookup if no helper exists.
+    const row = complaint || db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
+    if (row.citizen_email !== req.user.email) return res.status(403).json({ ok: false, error: 'You can only rate your own complaint.' });
+    if (row.status !== 'Resolved') return res.status(400).json({ ok: false, error: 'You can rate a complaint only after it is resolved.' });
+    const { rating, comment } = req.body;
+    try {
+      const feedback = db.addFeedback({ complaintId: req.params.id, citizenEmail: req.user.email, rating, comment });
+      return res.status(201).json({ ok: true, feedback });
+    } catch (err) {
+      if (/UNIQUE constraint failed/i.test(err.message)) {
+        return res.status(409).json({ ok: false, error: 'Feedback already submitted for this complaint.' });
+      }
+      throw err;
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/complaints/:id/feedback', requireAuth, async (req, res, next) => {
+  try {
+    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
+    const isOwner = row.citizen_email === req.user.email;
+    const isStaff = req.user.role === 'officer' || req.user.role === 'admin';
+    if (!isOwner && !isStaff) return res.status(403).json({ ok: false, error: 'You do not have permission for this.' });
+    const feedback = db.getFeedback(req.params.id);
+    res.status(200).json({ ok: true, feedback });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Correction requests ---
+app.post('/api/corrections', requireAuth, validate(correctionSchema), async (req, res, next) => {
+  try {
+    const { complaintId, message } = req.body;
+    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(complaintId);
+    if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
+    if (row.citizen_email !== req.user.email) return res.status(403).json({ ok: false, error: 'You can only correct your own complaint.' });
+    const correction = db.addCorrection({ complaintId, citizenEmail: req.user.email, message });
+    res.status(201).json({ ok: true, correction });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/corrections', requireAuth, async (req, res, next) => {
+  try {
+    const all = req.user.role === 'admin';
+    const corrections = db.getCorrections({ citizenEmail: req.user.email, all });
+    res.status(200).json({ ok: true, corrections });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch('/api/corrections/:id', requireAuth, requireRole('admin'), validate(correctionUpdateSchema), async (req, res, next) => {
+  try {
+    const { status, adminNote } = req.body;
+    const updated = db.updateCorrection(req.params.id, { status, adminNote });
+    if (!updated) return res.status(404).json({ ok: false, error: 'Correction not found.' });
+    res.status(200).json({ ok: true, correction: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Officer replies on a complaint ---
+app.post('/api/complaints/:id/replies', requireAuth, requireRole('officer', 'admin'), validate(replySchema), async (req, res, next) => {
+  try {
+    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
+    const { message } = req.body;
+    const reply = db.addReply({ complaintId: req.params.id, officerEmail: req.user.email, officerName: req.user.name, message });
+    res.status(201).json({ ok: true, reply });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/complaints/:id/replies', requireAuth, async (req, res, next) => {
+  try {
+    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
+    const isOwner = row.citizen_email === req.user.email;
+    const isStaff = req.user.role === 'officer' || req.user.role === 'admin';
+    if (!isOwner && !isStaff) return res.status(403).json({ ok: false, error: 'You do not have permission for this.' });
+    const replies = db.getReplies(req.params.id);
+    res.status(200).json({ ok: true, replies });
   } catch (err) {
     next(err);
   }
@@ -402,7 +522,7 @@ app.use(async (err, req, res, next) => {
   console.error('API Error:', err.message || err);
 
   // A rejected upload must not leave files on disk.
-  await removeFiles(req.files);
+  await removeFiles(req.files || (req.file ? [req.file] : []));
 
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
