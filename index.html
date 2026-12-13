@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-theme="dark" lang="en">
  <head>
   <!--
 MUNICIPAL CITIZEN COMPLAINT PORTAL — CLEAN SOURCE GUIDE
@@ -893,6 +893,204 @@ body.hindi-mode
   {
     margin-left:0
   }
+}
+  </style>
+  <style>
+   /* ============================================================
+      DESIGN SYSTEM (dark). Tokens live in :root.
+      data-theme="dark" on <html> turns the dark palette on, so a
+      light theme can be added later without touching the components.
+      Old screens keep their own styles while they move over one by one.
+      ============================================================ */
+   :root
+{
+  /* surfaces */
+  --ds-bg:#0B1220;
+  --ds-surface:#151E2E;
+  --ds-raised:#1C2839;
+  --ds-border:#263449;
+  /* text */
+  --ds-text:#E2E8F0;
+  --ds-muted:#94A3B8;
+  --ds-faint:#64748B;
+  /* brand and status */
+  --ds-primary:#A3E635;
+  --ds-on-primary:#0B1220;
+  --ds-primary-soft:rgba(163,230,53,.14);
+  --ds-info:#60A5FA;
+  --ds-warn:#FBBF24;
+  --ds-danger:#F87171;
+  --ds-success:#A3E635;
+  /* shape */
+  --ds-radius:14px;
+  --ds-radius-sm:8px;
+  --ds-shadow:0 8px 24px rgba(0,0,0,.35);
+  /* space scale: 4/8/12/16/24/32 */
+  --ds-space-1:4px;
+  --ds-space-2:8px;
+  --ds-space-3:12px;
+  --ds-space-4:16px;
+  --ds-space-5:24px;
+  --ds-space-6:32px;
+  /* type */
+  --ds-font:ui-sans-serif,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ds-fs-body:15px;
+  --ds-lh:1.5
+}
+html[data-theme="dark"]
+{
+  color-scheme:dark;
+  background:var(--ds-bg)
+}
+html[data-theme="dark"] body
+{
+  background:var(--ds-bg);
+  color:var(--ds-text);
+  font-family:var(--ds-font);
+  font-size:var(--ds-fs-body);
+  line-height:var(--ds-lh)
+}
+html[data-theme="dark"] body:before
+{
+  opacity:.16;
+  background-image:linear-gradient(rgba(148,163,184,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.05) 1px,transparent 1px)
+}
+/* Shared classes. Only the loading and login screens use them so far. */
+.ds-card
+{
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  box-shadow:var(--ds-shadow)
+}
+.ds-chip
+{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 10px;
+  border-radius:var(--ds-radius-sm);
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  color:var(--ds-muted);
+  font-size:12px;
+  font-weight:700
+}
+.ds-btn
+{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:44px;
+  padding:0 var(--ds-space-4);
+  border-radius:var(--ds-radius-sm);
+  border:1px solid transparent;
+  font-size:15px;
+  font-weight:800;
+  cursor:pointer;
+  transition:filter .15s ease,opacity .15s ease
+}
+.ds-btn:hover
+{
+  filter:brightness(1.06)
+}
+.ds-btn:disabled
+{
+  opacity:.6;
+  cursor:not-allowed;
+  filter:none
+}
+.ds-btn--primary
+{
+  background:var(--ds-primary);
+  color:var(--ds-on-primary)
+}
+.ds-btn--secondary
+{
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  border-color:var(--ds-border)
+}
+.ds-btn--ghost
+{
+  background:transparent;
+  color:var(--ds-primary)
+}
+.ds-input
+{
+  width:100%;
+  min-height:44px;
+  padding:0 var(--ds-space-3);
+  border-radius:var(--ds-radius-sm);
+  border:1px solid var(--ds-border);
+  background:var(--ds-bg);
+  color:var(--ds-text);
+  font-family:inherit;
+  font-size:var(--ds-fs-body)
+}
+.ds-input::placeholder
+{
+  color:var(--ds-muted)
+}
+.ds-label
+{
+  display:block;
+  margin-bottom:var(--ds-space-2);
+  color:var(--ds-muted);
+  font-size:13px;
+  font-weight:700
+}
+.ds-badge
+{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:800
+}
+.ds-badge--pending
+{
+  background:rgba(251,191,36,.14);
+  color:var(--ds-warn)
+}
+.ds-badge--progress
+{
+  background:rgba(96,165,250,.14);
+  color:var(--ds-info)
+}
+.ds-badge--resolved
+{
+  background:rgba(163,230,53,.14);
+  color:var(--ds-success)
+}
+.ds-stat
+{
+  padding:var(--ds-space-4);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border)
+}
+.ds-stat b
+{
+  display:block;
+  margin-top:var(--ds-space-2);
+  font-size:24px;
+  color:var(--ds-text)
+}
+.ds-eyebrow
+{
+  color:var(--ds-primary);
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase
+}
+.ds-muted
+{
+  color:var(--ds-muted)
 }
   </style>
  </head>
