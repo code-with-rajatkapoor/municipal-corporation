@@ -3992,27 +3992,27 @@ body:not(.officer-mode) #officerSectionBtn
     </section>
     <!-- ==================== 8. SAFETY & CLEANLINESS ==================== -->
     <section class="page" id="safety">
-     <div class="hero">
+     <div class="ds-home-hero">
       <div>
-       <div class="eyebrow">
+       <p class="ds-eyebrow">
         Healthy city guidance
-       </div>
+       </p>
        <h1>
         🧹 Safety &amp; Cleanliness
        </h1>
-       <p>
+       <p class="ds-hero-line">
         Simple actions residents can take to keep streets, drains, water areas and public spaces safe and clean.
        </p>
       </div>
      </div>
-     <div class="safety-grid">
-      <div class="card section safety-card">
-       <div class="safety-icon">
+     <div class="ds-safety-grid">
+      <div class="ds-safety-card">
+       <div class="ds-safety-icon" aria-hidden="true">
         🗑️
        </div>
-       <h3>
+       <h2>
         Manage household waste
-       </h3>
+       </h2>
        <p>
         Keep wet and dry waste separate, use covered bins and hand waste to the authorized collection team.
        </p>
@@ -4028,13 +4028,13 @@ body:not(.officer-mode) #officerSectionBtn
         </li>
        </ul>
       </div>
-      <div class="card section safety-card">
-       <div class="safety-icon">
+      <div class="ds-safety-card">
+       <div class="ds-safety-icon" aria-hidden="true">
         🚰
        </div>
-       <h3>
+       <h2>
         Protect water &amp; drains
-       </h3>
+       </h2>
        <p>
         Keep drains free from plastic and waste, report leaks quickly and avoid dumping chemicals into storm drains.
        </p>
@@ -4050,13 +4050,13 @@ body:not(.officer-mode) #officerSectionBtn
         </li>
        </ul>
       </div>
-      <div class="card section safety-card">
-       <div class="safety-icon">
+      <div class="ds-safety-card">
+       <div class="ds-safety-icon" aria-hidden="true">
         🛣️
        </div>
-       <h3>
+       <h2>
         Keep streets safe
-       </h3>
+       </h2>
        <p>
         Report potholes, fallen trees, damaged covers, blocked roads and other hazards with a clear location.
        </p>
@@ -4072,13 +4072,13 @@ body:not(.officer-mode) #officerSectionBtn
         </li>
        </ul>
       </div>
-      <div class="card section safety-card">
-       <div class="safety-icon">
+      <div class="ds-safety-card">
+       <div class="ds-safety-icon" aria-hidden="true">
         🧼
        </div>
-       <h3>
+       <h2>
         Clean public spaces
-       </h3>
+       </h2>
        <p>
         Use public toilets responsibly, avoid littering and support regular cleaning around markets, parks and community areas.
        </p>
@@ -4095,11 +4095,11 @@ body:not(.officer-mode) #officerSectionBtn
        </ul>
       </div>
      </div>
-     <div class="card section safety-checklist">
-      <h3>
-       ✅ Daily Cleanliness Checklist
-      </h3>
-      <div class="check-grid">
+     <div class="ds-panel ds-safety-panel">
+      <h2 class="ds-subhead" style="margin-top:0">
+       ✅ Daily cleanliness checklist
+      </h2>
+      <div class="ds-check-grid">
        <label>
         <input type="checkbox"/>
         Keep waste separated
@@ -4125,6 +4125,60 @@ body:not(.officer-mode) #officerSectionBtn
         Keep public areas litter-free
        </label>
       </div>
+     </div>
+     <div class="ds-panel ds-safety-panel">
+      <h2 class="ds-subhead" style="margin-top:0">
+       📞 Emergency numbers
+      </h2>
+      <div class="ds-call-grid">
+       <a class="ds-call" href="tel:112">
+        <span aria-hidden="true">
+         🚨
+        </span>
+        <b>
+         112
+        </b>
+        <small>
+         All emergencies
+        </small>
+       </a>
+       <a class="ds-call" href="tel:100">
+        <span aria-hidden="true">
+         👮
+        </span>
+        <b>
+         100
+        </b>
+        <small>
+         Police
+        </small>
+       </a>
+       <a class="ds-call" href="tel:101">
+        <span aria-hidden="true">
+         🚒
+        </span>
+        <b>
+         101
+        </b>
+        <small>
+         Fire
+        </small>
+       </a>
+       <a class="ds-call" href="tel:108">
+        <span aria-hidden="true">
+         🚑
+        </span>
+        <b>
+         108
+        </b>
+        <small>
+         Ambulance
+        </small>
+       </a>
+      </div>
+      <p class="ds-hint" style="margin:12px 0 0">
+       Tap a number to call it from your phone.
+      </p>
      </div>
     </section>
     <!-- ==================== 9. EMERGENCY COMPLAINTS ==================== -->
@@ -5554,7 +5608,7 @@ body:not(.officer-mode) #officerSectionBtn
     <img alt="Complaint photo" id="dsLightboxImg"/>
    </div>
    <div class="modal" id="profileModal">
-    <div class="modal-card profile-modal">
+    <div class="modal-card profile-modal ds-profile">
      <div class="modal-head">
       <div>
        <div class="eyebrow">
@@ -5564,64 +5618,75 @@ body:not(.officer-mode) #officerSectionBtn
         Profile
        </h2>
       </div>
-      <button class="close" data-close="profileModal">
+      <button aria-label="Close profile" class="close" data-close="profileModal">
        ×
       </button>
      </div>
-     <div class="profile-head">
-      <div class="profile-avatar-wrap">
-       <img alt="Profile photo" class="profile-avatar-img" id="profilePreview"/>
-       <div class="profile-avatar-fallback" id="profileFallback">
-        C
-       </div>
-       <label class="photo-upload" for="profilePhoto">
-        📷 Change photo
-       </label>
-       <input accept="image/*" hidden="" id="profilePhoto" type="file"/>
+     <div class="ds-profile-head">
+      <div class="ds-profile-avatar" id="profileFallback">
+       C
       </div>
       <div>
        <b id="profileDisplayName">
         Citizen
        </b>
        <span id="profileDisplayEmail">
-        citizen@example.com
        </span>
       </div>
      </div>
-     <div class="form-grid profile-grid">
-      <div class="field">
-       <label>
-        First name
-       </label>
-       <input id="editFirstName"/>
+     <!-- Filled from GET /api/me by JavaScript 19. -->
+     <dl class="ds-profile-grid">
+      <div>
+       <dt>
+        Full name
+       </dt>
+       <dd id="profileName">
+        —
+       </dd>
       </div>
-      <div class="field">
-       <label>
-        Last name
-       </label>
-       <input id="editLastName"/>
+      <div>
+       <dt>
+        Email
+       </dt>
+       <dd id="profileEmail">
+        —
+       </dd>
       </div>
-      <div class="field">
-       <label>
-        Mobile number
-       </label>
-       <input id="editMobile" inputmode="numeric" maxlength="10"/>
+      <div>
+       <dt>
+        Ward
+       </dt>
+       <dd id="profileWard">
+        —
+       </dd>
       </div>
-      <div class="field">
-       <label>
-        Email address
-       </label>
-       <input id="editEmail" type="email"/>
+      <div>
+       <dt>
+        Phone
+       </dt>
+       <dd id="profilePhone">
+        —
+       </dd>
       </div>
-      <div class="field full">
-       <label>
-        Address / locality
-       </label>
-       <input id="editAddress" placeholder="Enter your locality"/>
+      <div>
+       <dt>
+        Member since
+       </dt>
+       <dd id="profileSince">
+        —
+       </dd>
       </div>
-     </div>
-     <button class="primary" id="saveProfile" style="margin-top:16px">
-      Save Profile
+      <div>
+       <dt>
+        Role
+       </dt>
+       <dd id="profileRole">
+        —
+       </dd>
+      </div>
+     </dl>
+     <button class="ds-btn ds-btn--secondary ds-profile-logout" id="profileLogout" type="button">
+      Log out
      </button>
     </div>
    </div>
@@ -6009,28 +6074,18 @@ const desc=document.getElementById('description');desc.addEventListener('input',
 
   function setProfileUI(p){
     if(!p)return;
-    const full=(p.first+' '+p.last).trim()||'Citizen';
-    const initial=(p.first||'C').charAt(0).toUpperCase();
-    document.getElementById('userName').textContent=full;
+    const full=((p.first||'')+' '+(p.last||'')).trim()||'Citizen';
+    const initial=(p.first||full||'C').charAt(0).toUpperCase();
+    const nameEl=document.getElementById('userName');
+    if(nameEl)nameEl.textContent=full;
     const avatar=document.getElementById('userAvatar');
-    if(p.photo){
-      avatar.innerHTML='<img src="'+p.photo+'" alt="Profile">';
-      document.getElementById('profilePreview').src=p.photo;
-      document.getElementById('profilePreview').style.display='block';
-      document.getElementById('profileFallback').style.display='none';
-    }else{
-      avatar.textContent=initial;
-      document.getElementById('profilePreview').style.display='none';
-      document.getElementById('profileFallback').style.display='grid';
-      document.getElementById('profileFallback').textContent=initial;
-    }
-    document.getElementById('profileDisplayName').textContent=full;
-    document.getElementById('profileDisplayEmail').textContent=p.email||'';
-    document.getElementById('editFirstName').value=p.first||'';
-    document.getElementById('editLastName').value=p.last||'';
-    document.getElementById('editMobile').value=p.mobile||'';
-    document.getElementById('editEmail').value=p.email||'';
-    document.getElementById('editAddress').value=p.address||'';
+    if(avatar)avatar.textContent=initial;
+    const display=document.getElementById('profileDisplayName');
+    if(display)display.textContent=full;
+    const email=document.getElementById('profileDisplayEmail');
+    if(email)email.textContent=p.email||'';
+    const fallback=document.getElementById('profileFallback');
+    if(fallback)fallback.textContent=initial;
   }
 
   function openModal(id){document.getElementById(id).classList.add('open')}
@@ -6048,49 +6103,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   });
 
   // Profile
-  document.getElementById('profileBtn').onclick=()=>{
-    const p=currentAccount();
-    if(!p){toast('Please login first.');return}
-    setProfileUI(p);openModal('profileModal');
-  };
-  document.getElementById('profilePhoto').onchange=e=>{
-    const f=e.target.files[0]; if(!f)return;
-    if(f.size>3*1024*1024){toast('Please choose a photo under 3 MB.');return}
-    const reader=new FileReader();
-    reader.onload=()=>{const p=currentAccount()||{};p.photo=reader.result;saveProfileData(p);setProfileUI(p);toast('Profile photo updated.')}
-    reader.readAsDataURL(f);
-  };
-  document.getElementById('saveProfile').onclick=()=>{
-    const p=currentAccount()||{};
-    p.first=document.getElementById('editFirstName').value.trim();
-    p.last=document.getElementById('editLastName').value.trim();
-    p.mobile=document.getElementById('editMobile').value.replace(/\D/g,'').slice(0,10);
-    p.email=document.getElementById('editEmail').value.trim().toLowerCase();
-    p.address=document.getElementById('editAddress').value.trim();
-    if(!p.first||!p.last||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)){toast('Please enter a valid name and email.');return}
-    saveProfileData(p);setProfileUI(p);closeModal('profileModal');toast('Profile updated successfully.');
-  };
-
-  // Help & customer care
-  document.getElementById('helpBtnTop').onclick=()=>openModal('helpModal');
-  document.querySelectorAll('[data-help-action]').forEach(b=>b.onclick=()=>{
-    const action=b.dataset.helpAction;
-    if(action==='complaint'){closeModal('helpModal');page('new')}
-    else if(action==='track'){closeModal('helpModal');page('complaints')}
-    else if(action==='correction'){closeModal('helpModal');openModal('correctionModal')}
-    else toast('For account help, use Profile or contact Customer Care.');
-  });
-
-  // Correction requests
-  document.querySelectorAll('.edit-complaint-btn').forEach((b)=>{
-    b.onclick=()=>{
-      const row=b.closest('.complaint');
-      const id=row?.querySelector('main b')?.textContent||'Complaint';
-      document.getElementById('correctionComplaintId').textContent='Complaint: '+id;
-      document.getElementById('correctionModal').dataset.complaintId=id;
-      openModal('correctionModal');
-    };
-  });
+  // The profile window is now read-only and built from the API (JavaScript 19).
   document.getElementById('sendCorrection').onclick=()=>{
     const id=document.getElementById('correctionModal').dataset.complaintId||'your complaint';
     const type=document.getElementById('correctionType').value;
@@ -10918,6 +10931,260 @@ body.ds-shell #userWardMap .ward-label
   color:var(--ds-primary);
   font-variant-numeric:tabular-nums
 }
+/* ============ SAFETY ============ */
+.ds-safety-grid
+{
+  display:grid;
+  gap:12px
+}
+.ds-safety-card
+{
+  padding:18px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface)
+}
+.ds-safety-icon
+{
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  margin-bottom:10px;
+  border-radius:12px;
+  background:var(--ds-primary-soft);
+  font-size:22px
+}
+.ds-safety-card h2
+{
+  margin:0 0 6px;
+  color:var(--ds-text);
+  font-size:17px
+}
+.ds-safety-card p
+{
+  margin:0 0 10px;
+  color:var(--ds-muted);
+  font-size:14px;
+  line-height:1.55
+}
+.ds-safety-card ul
+{
+  margin:0;
+  padding-left:18px;
+  color:var(--ds-muted);
+  font-size:13px;
+  line-height:1.7
+}
+.ds-safety-panel
+{
+  margin-top:14px
+}
+.ds-check-grid
+{
+  display:grid;
+  gap:8px
+}
+.ds-check-grid label
+{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:44px;
+  padding:8px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:14px;
+  cursor:pointer
+}
+.ds-check-grid input[type="checkbox"]
+{
+  position:relative;
+  flex:none;
+  width:22px;
+  height:22px;
+  margin:0;
+  border:2px solid var(--ds-border);
+  border-radius:6px;
+  background:var(--ds-bg);
+  appearance:none;
+  cursor:pointer
+}
+.ds-check-grid input[type="checkbox"]:checked
+{
+  border-color:var(--ds-primary);
+  background:var(--ds-primary)
+}
+.ds-check-grid input[type="checkbox"]:checked:after
+{
+  content:'✓';
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  color:var(--ds-on-primary);
+  font-size:13px;
+  font-weight:900
+}
+.ds-call-grid
+{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px
+}
+.ds-call
+{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-height:84px;
+  padding:14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  text-decoration:none
+}
+.ds-call span
+{
+  font-size:20px
+}
+.ds-call b
+{
+  color:var(--ds-primary);
+  font-size:20px;
+  font-variant-numeric:tabular-nums
+}
+.ds-call small
+{
+  color:var(--ds-muted);
+  font-size:12px
+}
+.ds-call:hover
+{
+  border-color:var(--ds-primary)
+}
+/* ============ PROFILE WINDOW ============ */
+#profileModal
+{
+  background:rgba(4,8,16,.72)
+}
+#profileModal .modal-card
+{
+  max-height:calc(100dvh - 36px);
+  overflow-y:auto;
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  color:var(--ds-text);
+  box-shadow:var(--ds-shadow)
+}
+#profileModal h2
+{
+  color:var(--ds-text)
+}
+#profileModal .eyebrow
+{
+  color:var(--ds-primary)
+}
+#profileModal .close
+{
+  width:44px;
+  height:44px;
+  flex:none;
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:20px
+}
+.ds-profile-head
+{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin-bottom:16px
+}
+.ds-profile-avatar
+{
+  display:grid;
+  place-items:center;
+  width:56px;
+  height:56px;
+  border-radius:50%;
+  background:var(--ds-primary);
+  color:var(--ds-on-primary);
+  font-size:22px;
+  font-weight:800
+}
+.ds-profile-head b
+{
+  display:block;
+  color:var(--ds-text);
+  font-size:17px
+}
+.ds-profile-head span
+{
+  display:block;
+  color:var(--ds-muted);
+  font-size:13px
+}
+.ds-profile-grid
+{
+  display:grid;
+  gap:10px;
+  margin:0 0 18px
+}
+.ds-profile-grid div
+{
+  padding:12px 14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.ds-profile-grid dt
+{
+  color:var(--ds-muted);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase
+}
+.ds-profile-grid dd
+{
+  margin:4px 0 0;
+  color:var(--ds-text);
+  font-size:14px;
+  word-break:break-word
+}
+.ds-profile-logout
+{
+  width:100%;
+  min-height:48px
+}
+@media(min-width:601px)
+{
+  .ds-profile-grid
+  {
+    grid-template-columns:1fr 1fr
+  }
+}
+@media(min-width:901px)
+{
+  .ds-safety-grid
+  {
+    grid-template-columns:1fr 1fr
+  }
+  .ds-check-grid
+  {
+    grid-template-columns:1fr 1fr
+  }
+  .ds-call-grid
+  {
+    grid-template-columns:repeat(4,1fr)
+  }
+}
+
 
 
 
@@ -11638,6 +11905,58 @@ body.ds-shell #userWardMap .ward-label
     success.hidden=true;
     form.hidden=false;
     resetForm();
+  });
+})();
+  </script>
+  <!-- JavaScript 19 — Profile window from the API -->
+  <script>
+   (function(){
+  'use strict';
+  const openBtn=document.getElementById('profileBtn');
+  const modal=document.getElementById('profileModal');
+  if(!openBtn||!modal)return;
+
+  function set(id,value){const el=document.getElementById(id);if(el)el.textContent=value||'—';}
+  function fmt(v){
+    if(!v)return '—';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    return isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+  }
+
+  async function fill(){
+    let user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
+    try{
+      const me=await window.municipalApi.request('/api/me');
+      user=me.user||user;
+    }catch(err){}
+    if(!user)return;
+    const name=String(user.name||((user.first||'')+' '+(user.last||'')).trim()||'Citizen');
+    set('profileName',name);
+    set('profileEmail',user.email);
+    set('profilePhone',user.phone);
+    set('profileRole',user.role?user.role.charAt(0).toUpperCase()+user.role.slice(1):'Citizen');
+    set('profileSince',fmt(user.created_at));
+    document.getElementById('profileDisplayName').textContent=name;
+    document.getElementById('profileDisplayEmail').textContent=user.email||'';
+    document.getElementById('profileFallback').textContent=name.charAt(0).toUpperCase();
+    // The ward comes from the newest complaint, because the user table has no ward.
+    set('profileWard','—');
+    try{
+      const data=await window.municipalApi.request('/api/complaints?email='+encodeURIComponent(user.email||''));
+      const first=(data.complaints||[])[0];
+      if(first&&first.ward)set('profileWard',first.ward);
+    }catch(err){}
+  }
+
+  openBtn.addEventListener('click',()=>{
+    const user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
+    if(!user){if(typeof toast==='function')toast('Please log in to see your profile.');return;}
+    modal.classList.add('open');
+    fill();
+  });
+  document.getElementById('profileLogout').addEventListener('click',()=>{
+    modal.classList.remove('open');
+    document.getElementById('logout').click();
   });
 })();
   </script>

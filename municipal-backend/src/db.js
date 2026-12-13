@@ -107,6 +107,11 @@ function verifyToken(token) {
   return jwt.verify(token, JWT_SECRET);
 }
 
+// The token keeps only id, name, email and role, so the profile reads the row.
+function getUserById(id) {
+  return db.prepare('SELECT id, name, email, phone, role, created_at FROM users WHERE id = ?').get(id) || null;
+}
+
 // --- Complaint Helper Functions ---
 // Status changes are kept in complaint_status_history, oldest first.
 function getStatusHistory(complaintId) {
@@ -227,6 +232,7 @@ module.exports = {
   registerUser,
   loginUser,
   verifyToken,
+  getUserById,
   createComplaint,
   getComplaints,
   updateComplaintStatus,

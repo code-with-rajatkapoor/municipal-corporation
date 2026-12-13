@@ -145,7 +145,9 @@ app.get('/api/me', (req, res, next) => {
     }
 
     const token = authHeader.split(' ')[1];
-    const user = db.verifyToken(token);
+    const payload = db.verifyToken(token);
+    // Read the stored row so the profile can show the phone and join date.
+    const user = db.getUserById(payload.id) || payload;
     res.status(200).json({ ok: true, user });
   } catch (err) {
     next(err);
