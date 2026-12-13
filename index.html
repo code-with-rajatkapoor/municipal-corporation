@@ -11,7 +11,7 @@ CSS  = colors, layout, cards, buttons and responsive design
 JS   = login, complaints, dashboard, notifications and other behavior
 
 Useful notes:
-- Demo OTP: 123456
+- 
 - Replace demo phone numbers with official municipal numbers.
 - Real OTP, database storage, authentication and APIs require a backend.
 - Search for the section comment you need before editing the code.
@@ -2166,20 +2166,6 @@ body.ds-shell .status.resolved
          <span class="help-text" id="mobile-error">
          </span>
         </div>
-        <div class="input-group full otp-group">
-         <label for="registrationOtp">
-          OTP Verification
-         </label>
-         <div class="otp-row">
-          <input autocomplete="one-time-code" id="registrationOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" type="text"/>
-          <button class="otp-btn" id="sendRegistrationOtp" type="button">
-           Send OTP
-          </button>
-         </div>
-         <span class="help-text" id="registrationOtp-error">
-          Demo OTP: 123456
-         </span>
-        </div>
         <div class="input-group">
          <label for="id-proof">
           ID Proof Type
@@ -2353,7 +2339,7 @@ body.ds-shell .status.resolved
           </button>
          </div>
          <span class="help-text" id="officerOtp-error">
-          Demo OTP: 123456
+          
          </span>
         </div>
         <button class="submit-btn" type="submit">
@@ -2461,9 +2447,6 @@ registrationForm.addEventListener('submit',async function(event){
   if(!/^\d{10}$/.test(mobile)){setError('mobile','Enter exactly 10 digits.');ok=false}
   if(!type){setError('id-proof','Select an ID proof type.');ok=false}
   else if(!validId(type,idNumber)){setError('id-number',type==='aadhar'?'Aadhar must contain 12 digits.':type==='pan'?'PAN must look like ABCDE1234F.':'Enter a valid driving licence number.');ok=false}
-  // The demo OTP check sits here so every field error shows at once.
-  const regOtp=document.getElementById('registrationOtp').value.trim();
-  if(regOtp!=='123456'){setError('registrationOtp','Enter the valid 6-digit OTP. Demo OTP: 123456');ok=false}
   if(!ok){focusFirstError(this);return}
   const btn=this.querySelector('.submit-btn')||document.getElementById('registerSubmit');
   // Show a loading state while the server creates the account.
@@ -5936,47 +5919,6 @@ body:not(.officer-mode) #officerSectionBtn
      </button>
     </div>
    </div>
-   <div class="modal" id="officerLoginModal">
-    <div class="modal-card officer-login-card">
-     <div class="modal-head">
-      <div>
-       <div class="eyebrow">
-        Officer verification
-       </div>
-       <h2>
-        Officer Login
-       </h2>
-      </div>
-      <button class="close" data-close="officerLoginModal">
-       ×
-      </button>
-     </div>
-     <p style="color:#718596;font-size:12px;line-height:1.55">
-      Officer work is separated from Admin. Enter your Officer ID and Officer Name to access officer work, complaints and analysis.
-     </p>
-     <div class="field" style="margin-top:16px">
-      <label for="officerIdInput">
-       Officer ID
-      </label>
-      <input autocomplete="off" id="officerIdInput" placeholder="Example: OFF-2026-001"/>
-     </div>
-     <div class="field" style="margin-top:12px">
-      <label for="officerNameInput">
-       Officer Name
-      </label>
-      <input autocomplete="name" id="officerNameInput" placeholder="Enter Officer Name"/>
-     </div>
-     <div class="error-badge" id="officerIdError" style="margin-top:10px">
-      Please enter a valid Officer ID.
-     </div>
-     <button class="primary" id="verifyOfficer" style="margin-top:12px;width:100%">
-      Verify Officer ID
-     </button>
-     <small style="display:block;margin-top:10px;color:#8a9aa6;font-size:9px">
-      Demo: any non-empty Officer ID is accepted. In the live version, verify it against your backend database.
-     </small>
-    </div>
-   </div>
   </div>
   <!-- JavaScript 02 — Login validation and role access -->
   <script>
@@ -8818,7 +8760,7 @@ body.officer-mode #emergencyNavBtn
     const otp=byId('officerOtp')?.value.trim();
     let bad=false;
     if(!/^\d{10}$/.test(mobile)){bad=true;const b=byId('login-officer-mobile-error');if(b){b.textContent='Enter exactly 10 digits.';b.classList.add('error')}}
-    if(otp!==DEMO_OTP){bad=true;const b=byId('officerOtp-error');if(b){b.textContent='Enter the valid 6-digit OTP. Demo OTP: 123456';b.classList.add('error')}}
+    if(otp!==DEMO_OTP){bad=true;const b=byId('officerOtp-error');if(b){b.textContent='Enter the valid 6-digit OTP. ';b.classList.add('error')}}
     if(bad){e.preventDefault();e.stopImmediatePropagation();if(otp!==DEMO_OTP)byId('officerOtp')?.focus();}
   },true);
   // Guard direct navigation to operational pages.
