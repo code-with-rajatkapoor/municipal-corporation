@@ -221,6 +221,9 @@ app.post('/api/auth/login', validate(loginSchema), async (req, res, next) => {
     const result = await db.loginUser({ email, password });
     res.status(200).json({ ok: true, ...result });
   } catch (err) {
+    if (err.statusCode === 403) {
+      return res.status(403).json({ ok: false, error: err.message });
+    }
     if (/Invalid email or password/i.test(err.message)) {
       return res.status(401).json({ ok: false, error: 'Invalid email or password.' });
     }
@@ -339,6 +342,52 @@ app.get('/api/admin/stats', requireAuth, async (req, res, next) => {
   }
 });
 
+// --- Admin: officer management ---
+app.get('/api/admin/officers', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    const officers = db.getOfficers();
+    res.status(200).json({ ok: true, officers });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/admin/officers', requireAuth, requireRole('admin'), validate(z.object({
+  name: z.string().trim().min(2, 'Name must be 2 to 60 letters and spaces.').max(60, 'Name must be 2 to 60 letters and spaces.')
+    .regex(/^[A-Za-z ]+$/, 'Name must be 2 to 60 letters and spaces.'),
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
+  password: z.string().min(8, 'Use at least 8 characters.')
+    .regex(/[A-Za-z]/, 'Use at least one letter.')
+    .regex(/[0-9]/, 'Use at least one number.'),
+  ward: z.string().trim().optional(),
+  department: z.string().trim().optional()
+})), async (req, res, next) => {
+  try {
+    const { name, email, password, ward, department } = req.body;
+    const result = await db.createOfficer({ name, email, password, ward, department });
+    res.status(201).json({ ok: true, ...result });
+  } catch (err) {
+    if (/UNIQUE constraint failed: users\.email/i.test(err.message)) {
+      return res.status(409).json({ ok: false, error: 'This email is already registered. Please login.' });
+    }
+    next(err);
+  }
+});
+
+app.patch('/api/admin/officers/:id', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { ward, department, active } = req.body || {};
+    const updated = db.updateOfficer(id, { ward, department, active });
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Officer not found.' });
+    }
+    res.status(200).json({ ok: true, user: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ==========================================
 // 5. 404 & CENTRALIZED ERROR HANDLING
 // ==========================================
@@ -385,9 +434,14 @@ app.use(async (err, req, res, next) => {
 // ==========================================
 // 6. START SERVER
 // ==========================================
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-  console.log(`   Database: ${db.dbPath}`);
-  console.log(`   Max upload: ${MAX_UPLOAD_MB} MB`);
-  console.log(`   CORS origins: ${CORS_ORIGINS.length ? CORS_ORIGINS.join(', ') : 'any'}`);
+db.bootstrapAdmin().then(() => {
+  app.listen(PORT, () => {
+    console.log(`🚀 Server running on http://localhost:${PORT}`);
+    console.log(`   Database: ${db.dbPath}`);
+    console.log(`   Max upload: ${MAX_UPLOAD_MB} MB`);
+    console.log(`   CORS origins: ${CORS_ORIGINS.length ? CORS_ORIGINS.join(', ') : 'any'}`);
+  });
+}).catch((err) => {
+  console.error('Admin bootstrap failed:', err.message);
+  process.exit(1);
 });

@@ -18,6 +18,7 @@ A starter production-oriented REST API for the municipal complaint portal.
 ## Run
 1. Install Node.js 20+.
 2. Copy `.env.example` to `.env` and set a strong `JWT_SECRET`. The server stops at startup if `JWT_SECRET` is missing, in every environment.
+3. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the first admin at startup.
 3. Run `npm install`.
 4. Run `npm start` (or `npm run dev`).
 5. API: `http://localhost:4000`.

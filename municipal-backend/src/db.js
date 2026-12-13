@@ -78,16 +78,32 @@ if (!complaintColumns.includes('evidence_urls')) {
   db.exec('ALTER TABLE complaints ADD COLUMN evidence_urls TEXT');
 }
 
+// Older database files do not have ward, department or active on users yet.
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
+if (!userColumns.includes('ward')) {
+  db.exec('ALTER TABLE users ADD COLUMN ward TEXT');
+}
+if (!userColumns.includes('department')) {
+  db.exec('ALTER TABLE users ADD COLUMN department TEXT');
+}
+if (!userColumns.includes('active')) {
+  db.exec('ALTER TABLE users ADD COLUMN active INTEGER DEFAULT 1');
+}
+
 // --- Authentication Helper Functions ---
 async function registerUser({ name, email, password, phone }) {
+  return createUser({ name, email, password, phone, role: 'citizen' });
+}
+
+async function createUser({ name, email, password, phone, role, ward, department }) {
   const hashedPassword = await bcrypt.hash(password, 10);
   const stmt = db.prepare(`
-    INSERT INTO users (name, email, password, phone)
-    VALUES (?, ?, ?, ?)
+    INSERT INTO users (name, email, password, phone, role, ward, department, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1)
   `);
-  const info = stmt.run(name, email, hashedPassword, phone || null);
-  const user = { id: info.lastInsertRowid, name, email, role: 'citizen' };
-  const token = jwt.sign(user, JWT_SECRET, { expiresIn: '7d' });
+  const info = stmt.run(name, email, hashedPassword, phone || null, role || 'citizen', ward || null, department || null);
+  const user = { id: info.lastInsertRowid, name, email, role: role || 'citizen', ward: ward || null, department: department || null };
+  const token = jwt.sign({ id: user.id, name: user.name, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
   return { user, token };
 }
 
@@ -103,7 +119,14 @@ async function loginUser({ email, password }) {
     throw new Error('Invalid email or password.');
   }
 
-  const userPayload = { id: user.id, name: user.name, email: user.email, role: user.role };
+  // A deactivated officer or admin cannot log in.
+  if ((user.role === 'officer' || user.role === 'admin') && user.active === 0) {
+    const err = new Error('This account has been deactivated.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const userPayload = { id: user.id, name: user.name, email: user.email, role: user.role, ward: user.ward || null, department: user.department || null };
   const token = jwt.sign(userPayload, JWT_SECRET, { expiresIn: '7d' });
   return { user: userPayload, token };
 }
@@ -114,7 +137,43 @@ function verifyToken(token) {
 
 // The token keeps only id, name, email and role, so the profile reads the row.
 function getUserById(id) {
-  return db.prepare('SELECT id, name, email, phone, role, created_at FROM users WHERE id = ?').get(id) || null;
+  return db.prepare('SELECT id, name, email, phone, role, ward, department, active, created_at FROM users WHERE id = ?').get(id) || null;
+}
+
+// Officers are managed by admins.
+function getOfficers() {
+  return db.prepare('SELECT id, name, email, ward, department, created_at FROM users WHERE role = ? ORDER BY created_at DESC').all('officer');
+}
+
+async function createOfficer({ name, email, password, ward, department }) {
+  return createUser({ name, email, password, role: 'officer', ward, department });
+}
+
+function updateOfficer(id, { ward, department, active }) {
+  const fields = [];
+  const params = [];
+  if (ward !== undefined) { fields.push('ward = ?'); params.push(ward); }
+  if (department !== undefined) { fields.push('department = ?'); params.push(department); }
+  if (active !== undefined) { fields.push('active = ?'); params.push(active ? 1 : 0); }
+  if (!fields.length) return getUserById(id);
+  params.push(id);
+  db.prepare('UPDATE users SET ' + fields.join(', ') + ' WHERE id = ? AND role = ?').run(...params, 'officer');
+  return getUserById(id);
+}
+
+// Create the first admin from env if none exists. Never hardcode a password.
+async function bootstrapAdmin() {
+  const count = db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin'").get().c;
+  if (count > 0) return;
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) {
+    console.warn('WARNING: No admin user exists and ADMIN_EMAIL/ADMIN_PASSWORD are not set. Set them in the environment to create an admin.');
+    return;
+  }
+  const hashed = await bcrypt.hash(password, 10);
+  const info = db.prepare('INSERT INTO users (name, email, password, role, active) VALUES (?, ?, ?, ?, 1)').run('Admin', email, hashed, 'admin');
+  console.log('Created admin user:', email, '(id ' + info.lastInsertRowid + ')');
 }
 
 // --- Complaint Helper Functions ---
@@ -263,5 +322,9 @@ module.exports = {
   updateComplaintStatus,
   schedulePickup,
   getPickups,
-  getAdminStats
+  getAdminStats,
+  getOfficers,
+  createOfficer,
+  updateOfficer,
+  bootstrapAdmin
 };
