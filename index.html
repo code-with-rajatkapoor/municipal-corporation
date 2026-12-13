@@ -1457,7 +1457,10 @@ body:not(.officer-mode) #officerSectionBtn
   display:none;
   min-height:100vh;
   background:#f4f8fb;
-  color:#17324d
+  color:#17324d;
+  min-width:0;
+  width:100%;
+  overflow-x:clip
 }
 .app-shell.active
 {
@@ -2059,10 +2062,15 @@ body:not(.officer-mode) #officerSectionBtn
   background:rgba(17,43,61,.25);
   backdrop-filter:blur(5px);
   display:none;
-  align-items:center;
+  align-items:flex-start;
   justify-content:center;
+  overflow-y:auto;
   z-index:40;
   padding:18px
+}
+.modal .modal-card
+{
+  margin:auto
 }
 .modal.open
 {
@@ -3472,32 +3480,21 @@ body:not(.officer-mode) #officerSectionBtn
      <div class="stats">
       <div class="card stat">
        <label>
-        New Complaints
+        Total Complaints
        </label>
-       <strong>
-        42
+       <strong id="adminStatTotal">
+        0
        </strong>
        <span class="trend">
-        Today
+        From the database
        </span>
       </div>
       <div class="card stat">
        <label>
-        Citizens
+        Pending
        </label>
-       <strong>
-        1,284
-       </strong>
-       <span class="trend">
-        Registered users
-       </span>
-      </div>
-      <div class="card stat">
-       <label>
-        Pending Review
-       </label>
-       <strong>
-        17
+       <strong id="adminStatPending">
+        0
        </strong>
        <span class="trend">
         Needs attention
@@ -3505,14 +3502,38 @@ body:not(.officer-mode) #officerSectionBtn
       </div>
       <div class="card stat">
        <label>
-        Correction Requests
+        In Progress
        </label>
-       <strong>
-        6
+       <strong id="adminStatProgress">
+        0
        </strong>
        <span class="trend">
-        Citizen requests
+        Work started
        </span>
+      </div>
+      <div class="card stat">
+       <label>
+        Resolved
+       </label>
+       <strong id="adminStatResolved">
+        0
+       </strong>
+       <span class="trend">
+        Closed cases
+       </span>
+      </div>
+     </div>
+     <div class="card section" style="margin-top:16px">
+      <h3>
+       All Complaints
+      </h3>
+      <p class="muted" style="font-size:12px">
+       Live complaints from the municipal database.
+      </p>
+      <div id="adminComplaintList">
+       <p class="complaint-empty">
+        Loading complaints…
+       </p>
       </div>
      </div>
      <div class="grid2">
@@ -4018,46 +4039,46 @@ body:not(.officer-mode) #officerSectionBtn
      <div class="stats">
       <div class="card stat">
        <label>
-        Assigned Complaints
+        All Complaints
        </label>
-       <strong>
-        12
+       <strong id="officerStatTotal">
+        0
        </strong>
        <span class="trend">
-        My cases
+        From the database
        </span>
       </div>
       <div class="card stat">
        <label>
-        Pending Field Visits
+        Pending
        </label>
-       <strong>
-        5
+       <strong id="officerStatPending">
+        0
        </strong>
        <span class="trend">
-        Today
+        Need action
        </span>
       </div>
       <div class="card stat">
        <label>
         In Progress
        </label>
-       <strong>
-        4
+       <strong id="officerStatProgress">
+        0
        </strong>
        <span class="trend">
-        Active cases
+        Work started
        </span>
       </div>
       <div class="card stat">
        <label>
-        Completed Today
+        Resolved
        </label>
-       <strong>
-        7
+       <strong id="officerStatResolved">
+        0
        </strong>
        <span class="trend">
-        Work updates
+        Closed cases
        </span>
       </div>
      </div>
@@ -4145,70 +4166,14 @@ body:not(.officer-mode) #officerSectionBtn
       <h3>
        Officer Activity
       </h3>
-      <table class="table">
-       <tr>
-        <th>
-         Complaint
-        </th>
-        <th>
-         Category
-        </th>
-        <th>
-         Status
-        </th>
-        <th>
-         Action
-        </th>
-       </tr>
-       <tr>
-        <td>
-         MCC-2026-001245
-        </td>
-        <td>
-         Garbage
-        </td>
-        <td>
-         <span class="status progress">
-          In Progress
-         </span>
-        </td>
-        <td>
-         Field visit scheduled
-        </td>
-       </tr>
-       <tr>
-        <td>
-         MCC-2026-001219
-        </td>
-        <td>
-         Street Light
-        </td>
-        <td>
-         <span class="status pending">
-          Pending
-         </span>
-        </td>
-        <td>
-         Review location
-        </td>
-       </tr>
-       <tr>
-        <td>
-         MCC-2026-001180
-        </td>
-        <td>
-         Water
-        </td>
-        <td>
-         <span class="status resolved">
-          Resolved
-         </span>
-        </td>
-        <td>
-         Evidence uploaded
-        </td>
-       </tr>
-      </table>
+      <p class="muted" style="font-size:12px">
+       Live complaints from the municipal database. Open a complaint to read the details, the evidence and the status history.
+      </p>
+      <div id="officerComplaintList">
+       <p class="complaint-empty">
+        Loading complaints…
+       </p>
+      </div>
      </div>
      <!-- Persistent officer field operations: rebuilt/kept visible whenever the officer dashboard is opened. -->
      <div class="card section officer-persistent-operations" id="officerPersistentOperations" style="margin-top:16px">
@@ -4651,21 +4616,63 @@ body:not(.officer-mode) #officerSectionBtn
      </button>
     </div>
    </div>
-   <div class="modal" id="trackModal">
-    <div class="modal-card">
-     <div class="modal-head">
-      <div>
-       <div class="eyebrow">
-        Complaint tracking
-       </div>
-       <h2 id="trackId">
-        Complaint
-       </h2>
+  <div class="modal" id="officerComplaintModal">
+   <div class="modal-card">
+    <div class="modal-head">
+     <div>
+      <div class="eyebrow">
+       Officer complaint view
       </div>
-      <button class="close" data-close="trackModal">
-       ×
-      </button>
+      <h2 id="ocTitle">
+       Complaint
+      </h2>
      </div>
+     <button class="close" data-close="officerComplaintModal">
+      ×
+     </button>
+    </div>
+    <div id="ocSummary">
+    </div>
+    <div class="timeline" id="ocTimeline">
+    </div>
+    <div id="ocEvidence">
+    </div>
+    <div class="field" style="margin-top:14px">
+     <label for="ocStatus">
+      Change status
+     </label>
+     <select id="ocStatus">
+      <option>
+       Pending
+      </option>
+      <option>
+       In Progress
+      </option>
+      <option>
+       Resolved
+      </option>
+     </select>
+    </div>
+    <button class="primary" id="ocSave" style="margin-top:12px">
+     Save status
+    </button>
+   </div>
+  </div>
+  <div class="modal" id="trackModal">
+   <div class="modal-card">
+    <div class="modal-head">
+     <div>
+      <div class="eyebrow">
+       Complaint tracking
+      </div>
+      <h2 id="trackId">
+       Complaint
+      </h2>
+     </div>
+     <button class="close" data-close="trackModal">
+      ×
+     </button>
+    </div>
      <!-- Filled from the real complaint by JavaScript 03b. -->
      <div id="trackSummary">
      </div>
@@ -5267,9 +5274,11 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     if(date)parts.push('Submitted '+date);
     let actions='';
     if(withActions){
-      actions=String(status).toLowerCase()==='resolved'
+      // Track is always available, so a resolved complaint still shows its history.
+      actions='<button class="primary track-btn" style="'+ACTION_STYLE+'">Track</button>';
+      actions+=String(status).toLowerCase()==='resolved'
         ?'<button class="primary feedback-btn" style="'+ACTION_STYLE+'">Feedback</button>'
-        :'<button class="primary track-btn" style="'+ACTION_STYLE+'">Track</button><button class="edit-complaint-btn" style="'+ACTION_STYLE+'">Edit / Correction</button>';
+        :'<button class="edit-complaint-btn" style="'+ACTION_STYLE+'">Edit / Correction</button>';
     }
     return '<div class="complaint"><div class="cicon">'+(ICONS[c.category]||'📄')+'</div>'
       +'<main><b>'+esc(c.complaint_code||'Complaint')+'</b><span>'+parts.join(' • ')+'</span></main>'
@@ -5397,6 +5406,9 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     if(timeline)timeline.innerHTML=timelineHtml(complaint);
     if(box)box.innerHTML=evidenceHtml(complaint.evidence_urls||[]);
   };
+
+  // The officer screens reuse these renderers.
+  window.complaintHtml={summary:summaryHtml,timeline:timelineHtml,evidence:evidenceHtml};
 
   // These rows are built after load, so handle their buttons here.
   document.addEventListener('click',e=>{
@@ -5727,6 +5739,11 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   function complaintStore(){
     let list=[];
     try{list=JSON.parse(localStorage.getItem('municipalComplaintsV2')||'[]')}catch(e){list=[]}
+    // Real complaints from the API win over the demo rows below.
+    const live=window.__officerComplaints||[];
+    if(live.length){
+      return live.map(c=>({id:c.complaint_code,name:'Citizen',email:c.citizen_email||'No email',category:c.category,description:c.description,status:c.status,priority:'Normal',createdAt:c.created_at}));
+    }
     const demo=[
       {id:'MCC-2026-001245',name:'Rajesh Kumar',email:'citizen@example.com',category:'Garbage / Sanitation',description:'Garbage accumulation near Ward 12 market.',status:'In Progress',priority:'High',createdAt:'2026-09-28T09:00:00'},
       {id:'MCC-2026-001219',name:'Neha Singh',email:'citizen2@example.com',category:'Street Light',description:'Street light not working near Ward 8.',status:'Pending',priority:'Medium',createdAt:'2026-09-25T09:00:00'},
@@ -8334,29 +8351,125 @@ function officerComplaintView(type){
     flex-shrink:0
   }
 }
+/* Tablets and phones: the top bar wraps so it never widens the page. */
+@media(max-width:900px)
+{
+  .topbar
+  {
+    height:auto;
+    min-height:60px;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px;
+    padding:8px 14px
+  }
+  .brand
+  {
+    flex:1 1 auto;
+    min-width:0
+  }
+  .user-chip
+  {
+    order:2;
+    margin-left:auto;
+    flex-shrink:1;
+    min-width:0;
+    max-width:100%
+  }
+  .user-chip b
+  {
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap
+  }
+  .feature-tools
+  {
+    order:3;
+    width:100%;
+    flex-wrap:wrap
+  }
+  .nav
+  {
+    order:4;
+    width:100%;
+    overflow-x:auto
+  }
+  .garbage-layout
+  {
+    grid-template-columns:1fr
+  }
+  .garbage-layout>*
+  {
+    min-width:0
+  }
+}
 @media(max-width:560px)
 {
   .help-grid
   {
     grid-template-columns:1fr
   }
+  .complaint
+  {
+    flex-wrap:wrap
+  }
+  .complaint main
+  {
+    flex:1 1 150px;
+    min-width:0
+  }
+  .complaint main b,.complaint main span
+  {
+    overflow-wrap:anywhere
+  }
+  .stats .stat
+  {
+    min-width:0
+  }
+  .stats .stat label,.stats .stat span
+  {
+    overflow-wrap:anywhere
+  }
+  .worker-live-map
+  {
+    min-width:0;
+    overflow:hidden
+  }
   .profile-grid
   {
     grid-template-columns:1fr
   }
+  /* The top bar wraps into rows so it never makes the page wider than the screen. */
   .topbar
   {
+    height:auto;
+    min-height:60px;
+    flex-wrap:wrap;
+    align-items:center;
     gap:8px;
-    overflow-x:auto
+    padding:8px 14px
+  }
+  .brand
+  {
+    flex:1 1 auto;
+    min-width:0
+  }
+  .user-chip
+  {
+    order:2;
+    margin-left:auto
   }
   .feature-tools
   {
-    order:2
+    order:3;
+    width:100%;
+    flex-wrap:wrap
   }
   .nav
   {
-    order:3;
-    width:100%
+    order:4;
+    width:100%;
+    overflow-x:auto
   }
   .language-control select
   {
@@ -8647,3 +8760,169 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   }
 }
 </style>
+  <style>
+   /* Officer and admin live complaint rows */
+   .officer-complaint-row .officer-evidence-count
+   {
+     display:block;
+     color:#8293a0;
+     font-size:10px;
+     margin-top:3px
+   }
+   .officer-open-complaint
+   {
+     min-height:40px;
+     padding:10px 14px!important;
+     font-size:11px!important
+   }
+   @media(max-width:560px)
+   {
+     .officer-complaint-row
+     {
+       flex-wrap:wrap
+     }
+     .officer-complaint-row main
+     {
+       flex:1 1 150px
+     }
+     .officer-complaint-row .officer-open-complaint
+     {
+       margin-left:auto;
+       min-height:44px
+     }
+     #ocStatus
+     {
+       min-height:44px
+     }
+     #ocSave
+     {
+       width:100%;
+       min-height:46px
+     }
+   }
+  </style>
+  <!-- JavaScript 11 — Officer and admin screens from the real API -->
+  <script>
+   (function(){
+  'use strict';
+  const ICONS={'Garbage / Sanitation':'🗑️','Street Light':'💡','Road Damage':'🛣️','Water Supply / Leakage':'🚰','Drainage / Sewage':'🚽'};
+  const STATUSES=['Pending','In Progress','Resolved'];
+  let current=null;
+
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function statusClass(s){const v=String(s||'').toLowerCase();return v==='resolved'?'resolved':v==='in progress'?'progress':'pending';}
+  function fmtDate(v){
+    if(!v)return '';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    if(isNaN(d.getTime()))return '';
+    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+  }
+
+  // One row per complaint. The fields match the citizen list.
+  function rowHtml(c){
+    const parts=[c.category||'Civic complaint'];
+    if(c.ward)parts.push(c.ward);
+    if(c.address)parts.push(c.address);
+    const date=fmtDate(c.created_at);
+    if(date)parts.push('Submitted '+date);
+    const files=(c.evidence_urls||[]).length;
+    return '<div class="complaint officer-complaint-row" data-code="'+esc(c.complaint_code)+'">'
+      +'<div class="cicon">'+(ICONS[c.category]||'📄')+'</div>'
+      +'<main><b>'+esc(c.complaint_code)+'</b><span>'+esc(parts.join(' • '))+'</span>'
+      +'<span class="officer-evidence-count">📎 '+files+' evidence file'+(files===1?'':'s')+'</span></main>'
+      +'<span class="status '+statusClass(c.status)+'">'+esc(c.status||'Pending')+'</span>'
+      +'<button class="primary officer-open-complaint" type="button">Open</button></div>';
+  }
+
+  function fillStats(list,prefix){
+    const count=s=>list.filter(c=>String(c.status||'').toLowerCase()===s).length;
+    const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+    set(prefix+'Total',list.length);
+    set(prefix+'Pending',count('pending'));
+    set(prefix+'Progress',count('in progress'));
+    set(prefix+'Resolved',count('resolved'));
+  }
+  function renderList(list,box){
+    if(!box)return;
+    box.innerHTML=list.length?list.map(rowHtml).join(''):'<p class="complaint-empty">No complaints yet.</p>';
+  }
+  async function loadList(){
+    const data=await window.municipalApi.request('/api/complaints?role=officer');
+    return data.complaints||[];
+  }
+
+  // Officer and admin screens use the same real list.
+  window.refreshOfficerAndAdmin=async function(){
+    try{
+      const list=await loadList();
+      window.__officerComplaints=list;
+      fillStats(list,'officerStat');
+      fillStats(list,'adminStat');
+      renderList(list,document.getElementById('officerComplaintList'));
+      renderList(list,document.getElementById('adminComplaintList'));
+      try{
+        const stats=(await window.municipalApi.request('/api/admin/stats')).stats||{};
+        const set=(id,v)=>{const el=document.getElementById(id);if(el&&v!==undefined)el.textContent=v;};
+        set('adminStatTotal',stats.totalComplaints);
+        set('adminStatPending',stats.pending);
+        set('adminStatProgress',stats.inProgress);
+        set('adminStatResolved',stats.resolved);
+      }catch(e){}
+    }catch(err){
+      const text=(err&&err.message)?err.message:'Cannot load complaints.';
+      ['officerComplaintList','adminComplaintList'].forEach(id=>{
+        const box=document.getElementById(id);
+        if(box)box.innerHTML='<p class="complaint-empty">'+esc(text)+'</p>';
+      });
+    }
+  };
+
+  function showDetail(c){
+    if(!c)return;
+    current=c;
+    const html=window.complaintHtml||{};
+    document.getElementById('ocTitle').textContent=c.complaint_code;
+    document.getElementById('ocSummary').innerHTML=html.summary?html.summary(c):'';
+    document.getElementById('ocTimeline').innerHTML=html.timeline?html.timeline(c):'';
+    document.getElementById('ocEvidence').innerHTML=html.evidence?html.evidence(c.evidence_urls||[]):'';
+    const wanted=STATUSES.find(s=>s.toLowerCase()===String(c.status||'').toLowerCase());
+    document.getElementById('ocStatus').value=wanted||'Pending';
+    document.getElementById('officerComplaintModal').classList.add('open');
+  }
+
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('.officer-open-complaint');
+    if(!btn)return;
+    const code=btn.closest('.complaint').dataset.code;
+    const list=window.__officerComplaints||[];
+    showDetail(list.find(c=>c.complaint_code===code)||null);
+  });
+
+  document.getElementById('ocSave').addEventListener('click',async()=>{
+    if(!current)return;
+    const btn=document.getElementById('ocSave');
+    const status=document.getElementById('ocStatus').value;
+    const officerName=(typeof verifiedOfficerName!=='undefined'&&verifiedOfficerName)?verifiedOfficerName:'Officer';
+    const officerId=(typeof verifiedOfficerId!=='undefined'&&verifiedOfficerId)?verifiedOfficerId:null;
+    btn.disabled=true;btn.textContent='Saving…';
+    try{
+      const data=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(current.complaint_code)+'/status',{method:'PATCH',body:{status,officerName,officerId}});
+      showDetail(data.complaint);
+      await window.refreshOfficerAndAdmin();
+      if(typeof toast==='function')toast('Status changed to '+status);
+    }catch(err){
+      if(typeof toast==='function')toast(err.message);else alert(err.message);
+    }finally{
+      btn.disabled=false;btn.textContent='Save status';
+    }
+  });
+
+  // Load the real data when an officer or admin screen opens.
+  document.addEventListener('click',e=>{
+    if(e.target.closest('[data-page="officer"],[data-page="admin"],#adminNavBtn')) setTimeout(window.refreshOfficerAndAdmin,150);
+  });
+  document.getElementById('verifyOfficer').addEventListener('click',()=>setTimeout(window.refreshOfficerAndAdmin,250));
+  window.addEventListener('officer-dashboard-sync',()=>setTimeout(window.refreshOfficerAndAdmin,60));
+  setTimeout(window.refreshOfficerAndAdmin,600);
+})();
+  </script>
