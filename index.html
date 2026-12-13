@@ -4953,6 +4953,7 @@ body:not(.officer-mode) #officerSectionBtn
        </p>
        <p id="garbageSummary">
        </p>
+       <img id="garbagePhoto" alt="Pickup photo" style="max-width:120px;border-radius:8px;display:none;margin:8px auto"/>
        <button class="ds-btn ds-btn--secondary" id="garbageAgain" type="button">
         Request another pickup
        </button>
@@ -6082,17 +6083,11 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   <script>
    (function(){
   const STORAGE_KEY='municipalCitizenProfileV2';
-  const COMPLAINTS_KEY='municipalComplaintsV2';
 
   function getProfile(){
     try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')}catch(e){return null}
   }
   function saveProfileData(p){localStorage.setItem(STORAGE_KEY,JSON.stringify(p))}
-  function getComplaints(){
-    try{return JSON.parse(localStorage.getItem(COMPLAINTS_KEY)||'[]')}catch(e){return []}
-  }
-  function saveComplaints(c){localStorage.setItem(COMPLAINTS_KEY,JSON.stringify(c))}
-
   function currentAccount(){
     const p=getProfile();
     if(p)return p;
@@ -6138,12 +6133,12 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     const type=document.getElementById('correctionType').value;
     const body=document.getElementById('correctionText').value.trim();
     if(!body){toast('Please enter the corrected information.');return}
-    const requests=JSON.parse(localStorage.getItem('municipalCorrectionsV2')||'[]');
-    requests.push({complaintId:id,type,body,createdAt:new Date().toISOString(),status:'Submitted'});
-    localStorage.setItem('municipalCorrectionsV2',JSON.stringify(requests));
-    document.getElementById('correctionText').value='';
-    closeModal('correctionModal');
-    toast('Correction request submitted for review.');
+    const user=municipalApi.user();
+    municipalApi.request('/api/corrections',{method:'POST',body:{complaintId:id,message:body}}).then(()=>{
+      document.getElementById('correctionText').value='';
+      closeModal('correctionModal');
+      toast('Correction request submitted for review.');
+    }).catch(e=>toast(e.message||'Could not submit correction.'));
   };
 
   // Complaints are saved by the backend in JavaScript 02's submit handler.
@@ -6771,7 +6766,6 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   function officerReady(){ return typeof officerVerified!=='undefined' && officerVerified; }
   function complaintStore(){
     let list=[];
-    try{list=JSON.parse(localStorage.getItem('municipalComplaintsV2')||'[]')}catch(e){list=[]}
     // Real complaints from the API win over the demo rows below.
     const live=window.__officerComplaints||[];
     if(live.length){
@@ -6785,7 +6779,6 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     demo.forEach(d=>{if(!list.some(x=>x.id===d.id))list.push(d)});
     return list;
   }
-  function save(list){localStorage.setItem('municipalComplaintsV2',JSON.stringify(list));}
   function esc(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
   window.renderOfficerTools=function renderTools(){
     const section=document.getElementById('officer'); if(!section||document.getElementById('officerToolsGrid'))return;
@@ -6855,7 +6848,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       if(!id){result.innerHTML='Please enter a complaint ID.';result.classList.add('show');return;}
       const complaint=complaintStore().find(c=>String(c.id).toUpperCase()===id);
       if(!complaint){result.innerHTML='<b>Complaint not found.</b><br>Check the complaint ID and try again.';result.classList.add('show');return;}
-      const replies=JSON.parse(localStorage.getItem('municipalOfficerRepliesV1')||'[]').filter(r=>r.complaintId===complaint.id);
+      const replies=[];
       result.innerHTML=`<b>${esc(complaint.id)}</b> · <strong>${esc(complaint.status||'Submitted')}</strong><br>${esc(complaint.category||'Civic complaint')} · Priority: ${esc(complaint.priority||'Medium')}<br><span style="color:#718596">Citizen: ${esc(complaint.name||'Citizen')} · ${esc(complaint.email||'No email')}</span><br><span style="color:#718596">${esc(complaint.description||'No description available.')}</span>${replies.length?'<div class="reply-history"><b>Officer replies</b>'+replies.map(r=>`<div class="reply-item">${esc(r.text)}<small>${esc(r.officerName)} · ${new Date(r.createdAt).toLocaleString()}</small></div>`).join('')+'</div>':''}`;
       result.classList.add('show');
       document.getElementById('officerReplyId').value=complaint.id;
@@ -6866,10 +6859,10 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       if(!id||!text){result.innerHTML='Enter a complaint ID and write a reply.';result.classList.add('show');return;}
       const complaint=complaintStore().find(c=>String(c.id).toUpperCase()===id);
       if(!complaint){result.innerHTML='Complaint ID not found. Please check the ID.';result.classList.add('show');return;}
-      const replies=JSON.parse(localStorage.getItem('municipalOfficerRepliesV1')||'[]');
-      replies.push({complaintId:complaint.id,text,officerId:verifiedOfficerId,officerName:verifiedOfficerName,createdAt:new Date().toISOString()});
-      localStorage.setItem('municipalOfficerRepliesV1',JSON.stringify(replies));
-      document.getElementById('officerReplyText').value='';result.innerHTML='<b>✓ Reply sent successfully.</b><br>The response has been saved against '+esc(complaint.id)+' in this browser demo.';result.classList.add('show');toast('Reply sent to '+complaint.id);
+      const user=municipalApi.user();
+      municipalApi.request('/api/complaints/'+complaint.id+'/replies',{method:'POST',body:{message:text}}).then(()=>{
+        document.getElementById('officerReplyText').value='';result.innerHTML='<b>✓ Reply sent successfully.</b>';result.classList.add('show');toast('Reply sent to '+complaint.id);
+      }).catch(e=>{result.innerHTML=esc(e.message||'Could not send reply.');result.classList.add('show');});
     };
     document.getElementById('officerTrackId').addEventListener('keydown',e=>{if(e.key==='Enter')trackBtn.click()});
   }
@@ -7343,9 +7336,6 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   document.getElementById('sendExtremeReply')?.addEventListener('click',()=>{
     const text=document.getElementById('extremeReplyText').value.trim();
     if(!text){pop('Please write a reply first.');return;}
-    const replies=JSON.parse(localStorage.getItem('municipalExtremeRepliesV1')||'[]');
-    replies.push({citizen:selectedCitizen,text,officerId:window.verifiedOfficerId||'',createdAt:new Date().toISOString()});
-    localStorage.setItem('municipalExtremeRepliesV1',JSON.stringify(replies));
     document.getElementById('extremeReplyModal').classList.remove('open');
     pop('Reply sent to '+selectedCitizen+'.');
   });
@@ -11922,15 +11912,18 @@ body.ds-shell #userWardMap .ward-label
     submit.textContent='Sending…';
     const user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
     try{
-      const data=await window.municipalApi.request('/api/pickups',{method:'POST',body:{
-        address:address.value.trim()+(notes.value.trim()?' — '+notes.value.trim():''),
-        wasteType:notes.value.trim()||'General waste',
-        scheduledDate:date.value+' '+slot.value,
-        citizenEmail:user&&user.email?user.email:''
-      }});
+      const fd=new FormData();
+      fd.append('address',address.value.trim()+(notes.value.trim()?' — '+notes.value.trim():''));
+      fd.append('wasteType',notes.value.trim()||'General waste');
+      fd.append('scheduledDate',date.value+' '+slot.value);
+      if(user&&user.email)fd.append('citizenEmail',user.email);
+      if(photo)fd.append('photo',photo);
+      const data=await window.municipalApi.request('/api/pickups',{method:'POST',formData:fd});
       const p=data.pickup||{};
       document.getElementById('garbageRequestId').textContent='GCP-'+String(p.id||'').padStart(4,'0');
       document.getElementById('garbageSummary').textContent='Pickup on '+date.value+' between '+slot.value+'.';
+      const gp=document.getElementById('garbagePhoto');
+      if(gp){ if(p.photo_url){gp.src=p.photo_url;gp.style.display='block';} else {gp.style.display='none';} }
       form.hidden=true;
       success.hidden=false;
     }catch(err){
