@@ -3665,7 +3665,7 @@ body:not(.officer-mode) #officerSectionBtn
      <p class="muted">
       View complaints assigned to you and review citizen complaint details.
      </p>
-     <div class="quick" style="grid-template-columns:repeat(3,1fr);margin-top:12px;">
+     <div class="quick officer-quick-3" style="margin-top:12px;">
       <button onclick="officerComplaintView('assigned')" type="button">
        <b>
         📋 My Assigned Complaints
@@ -8774,6 +8774,17 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
      min-height:40px;
      padding:10px 14px!important;
      font-size:11px!important
+   }
+   .officer-quick-3
+   {
+     grid-template-columns:repeat(3,1fr)
+   }
+   @media(max-width:560px)
+   {
+     .officer-quick-3
+     {
+       grid-template-columns:1fr
+     }
    }
    @media(max-width:560px)
    {
