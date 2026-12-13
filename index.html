@@ -3548,6 +3548,9 @@ body:not(.officer-mode) #officerSectionBtn
     <a href="#" id="dsDrawerOfficer">
      👷 Officer Section
     </a>
+    <a href="#" id="dsDrawerHelp">
+     ❓ Help &amp; support
+    </a>
    </aside>
    <main class="dashboard">
     <!-- ==================== 4. CITIZEN DASHBOARD ==================== -->
@@ -3919,44 +3922,33 @@ body:not(.officer-mode) #officerSectionBtn
     </section>
     <!-- ==================== 7. WARD MAP ==================== -->
     <section class="page" id="map">
-     <div class="hero">
+     <div class="ds-home-hero">
       <div>
-       <div class="eyebrow">
-        Ward intelligence
-       </div>
+       <p class="ds-eyebrow">
+        Ward map
+       </p>
        <h1>
-        Live Ward Map
+        Ward Map
        </h1>
-       <p>
-        View your location, nearby ward conditions, complaint density and the responsible ward officer.
+       <p class="ds-hero-line">
+        Pick a ward to see its open complaints. The counts come from the portal database.
        </p>
       </div>
-      <button class="primary" id="detectWardBtn">
-       📍 Detect My Location
+      <button class="ds-btn ds-btn--secondary ds-hero-btn" id="detectWardBtn" type="button">
+       📍 Detect my location
       </button>
      </div>
-     <div class="ward-user-banner card section">
-      <div>
-       <span class="eyebrow">
-        Your current ward
-       </span>
-       <h3 id="userWardName">
-        Ward 12 — Civil Lines
-       </h3>
-       <p id="userLocationText">
-        Location access is optional. Allow browser location to update your ward.
-       </p>
-      </div>
-      <span class="status progress" id="wardConditionBadge">
-       High attention
-      </span>
-     </div>
-     <div class="grid2">
-      <div class="card section">
-       <h3>
-        📍 User Location &amp; Ward Conditions
-       </h3>
-       <div class="map user-ward-map" id="userWardMap">
+     <div class="ds-map-layout">
+      <div class="ds-panel">
+       <div class="ds-panel-head">
+        <h2>
+         Ward sketch
+        </h2>
+        <span class="ds-note">
+         Sample drawing
+        </span>
+       </div>
+       <div class="map user-ward-map ds-map-frame" id="userWardMap">
         <span class="user-location-pin" id="userLocationPin" style="left:35%;top:42%">
         </span>
         <span class="ward-label ward12" style="left:18%;top:22%">
@@ -3971,186 +3963,31 @@ body:not(.officer-mode) #officerSectionBtn
         <span class="ward-label ward17" style="left:68%;top:68%">
          Ward 17
         </span>
-        <span class="pin" style="left:48%;top:51%;background:#e25555">
-        </span>
-        <span class="pin" style="left:72%;top:38%;background:#f59e0b">
-        </span>
-        <span class="pin" style="left:57%;top:22%;background:#18a56a">
-        </span>
        </div>
-       <div class="ward-condition-grid">
-        <div>
-         <b>
-          🗑️ Sanitation
-         </b>
-         <span>
-          24 open complaints
-         </span>
-        </div>
-        <div>
-         <b>
-          💡 Street Lights
-         </b>
-         <span>
-          12 open complaints
-         </span>
-        </div>
-        <div>
-         <b>
-          🚰 Water
-         </b>
-         <span>
-          8 open complaints
-         </span>
-        </div>
-        <div>
-         <b>
-          🛣️ Roads
-         </b>
-         <span>
-          17 open complaints
-         </span>
-        </div>
+       <p class="ds-hint" id="userLocationText">
+        Location access is optional. The drawing is a sample, not live map tiles.
+       </p>
+       <p class="ds-hint" hidden="" id="wardConditionBadge">
+       </p>
+      </div>
+      <div class="ds-panel">
+       <label class="ds-label" for="dsWardPick">
+        Choose a ward
+       </label>
+       <div class="ds-combo">
+        <input aria-controls="dsWardPickList" aria-expanded="false" autocomplete="off" id="dsWardPick" placeholder="Search a ward" role="combobox" type="text"/>
+        <ul class="ds-combo-list" hidden="" id="dsWardPickList" role="listbox">
+        </ul>
+       </div>
+       <h2 class="ds-subhead" id="userWardName">
+        Ward 12 — Civil Lines
+       </h2>
+       <div class="ds-ward-summary" id="dsWardSummary">
+       </div>
+       <!-- Filled from GET /api/complaints by JavaScript 16. -->
+       <div class="ds-list" id="dsWardComplaints">
        </div>
       </div>
-      <div class="card section">
-       <h3>
-        👮 Your Ward Officer
-       </h3>
-       <div class="ward-officer-card">
-        <div class="ward-officer-avatar">
-         AS
-        </div>
-        <div>
-         <b id="wardOfficerName">
-          Amit Sharma
-         </b>
-         <span id="wardOfficerDesignation">
-          Ward Officer • Ward 12
-         </span>
-         <span>
-          Officer ID:
-          <strong id="wardOfficerId">
-           OFF-W12-024
-          </strong>
-         </span>
-         <span>
-          Mobile:
-          <strong id="wardOfficerMobile">
-           +91 98765 43210
-          </strong>
-         </span>
-        </div>
-       </div>
-       <div class="officer-contact-actions">
-        <a href="tel:+919876543210">
-         ☎ Call Officer
-        </a>
-        <button id="wardOfficerInfoBtn">
-         View Ward Officer Details
-        </button>
-       </div>
-       <div class="ward-condition-summary">
-        <b>
-         Ward 12 condition
-        </b>
-        <p>
-         High attention: sanitation and road-maintenance complaints are currently the main open issues in this demo view.
-        </p>
-        <div class="condition-bar">
-         <span style="width:72%">
-         </span>
-        </div>
-        <small>
-         Demo condition index • Connect live ward data for production use.
-        </small>
-       </div>
-      </div>
-     </div>
-     <div class="card section" style="margin-top:16px">
-      <h3>
-       Ward Summary
-      </h3>
-      <table class="table">
-       <tr>
-        <th>
-         Ward
-        </th>
-        <th>
-         Open
-        </th>
-        <th>
-         Condition
-        </th>
-        <th>
-         Ward Officer
-        </th>
-       </tr>
-       <tr>
-        <td>
-         12
-        </td>
-        <td>
-         32
-        </td>
-        <td>
-         <span class="status pending">
-          High
-         </span>
-        </td>
-        <td>
-         Amit Sharma
-        </td>
-       </tr>
-       <tr>
-        <td>
-         8
-        </td>
-        <td>
-         19
-        </td>
-        <td>
-         <span class="status pending">
-          Medium
-         </span>
-        </td>
-        <td>
-         Neha Verma
-        </td>
-       </tr>
-       <tr>
-        <td>
-         4
-        </td>
-        <td>
-         11
-        </td>
-        <td>
-         <span class="status resolved">
-          Low
-         </span>
-        </td>
-        <td>
-         Rakesh Singh
-        </td>
-       </tr>
-       <tr>
-        <td>
-         17
-        </td>
-        <td>
-         26
-        </td>
-        <td>
-         <span class="status pending">
-          High
-         </span>
-        </td>
-        <td>
-         Vikas Yadav
-        </td>
-       </tr>
-      </table>
      </div>
     </section>
     <!-- ==================== 8. SAFETY & CLEANLINESS ==================== -->
@@ -10400,6 +10237,12 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     closeDrawer();
     document.getElementById('officerSectionBtn').click();
   });
+  // The floating helpers are hidden in the dark shell, so help lives here.
+  document.getElementById('dsDrawerHelp').addEventListener('click',e=>{
+    e.preventDefault();
+    closeDrawer();
+    document.getElementById('helpBtnTop').click();
+  });
 
   // Track opens the newest complaint; it needs a real complaint code.
   function trackLatest(){
@@ -10460,6 +10303,28 @@ body.ds-shell #home .citizen-overview-stats
 body.ds-shell #contrast
 {
   display:none
+}
+/* Floating helpers must never sit on a card, so the drawer holds help instead. */
+body.ds-shell .assistant,body.ds-shell .ai-fab
+{
+  display:none
+}
+/* The old ward-map styles are light, so they are overridden here. */
+#map .ds-map-frame
+{
+  min-height:260px;
+  background:repeating-linear-gradient(0deg,transparent 0 39px,color-mix(in srgb,var(--ds-border) 55%,transparent) 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,color-mix(in srgb,var(--ds-border) 55%,transparent) 39px 40px),linear-gradient(160deg,var(--ds-raised),var(--ds-surface))
+}
+#map .ds-map-frame:before,#map .ds-map-frame:after
+{
+  background:var(--ds-border);
+  opacity:.45
+}
+#map .user-location-pin
+{
+  background:var(--ds-info);
+  border-color:var(--ds-surface);
+  box-shadow:0 0 0 7px color-mix(in srgb,var(--ds-info) 20%,transparent)
 }
 /* The floating help button must never sit on a login or register card. */
 body.guest .assistant,body.guest .ai-fab
@@ -10994,6 +10859,122 @@ body.guest .assistant,body.guest .ai-fab
     gap:16px
   }
 }
+/* ============ WARD MAP ============ */
+.ds-map-layout
+{
+  display:grid;
+  gap:16px
+}
+.ds-note
+{
+  padding:4px 10px;
+  border:1px solid var(--ds-border);
+  border-radius:999px;
+  background:var(--ds-raised);
+  color:var(--ds-muted);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase
+}
+.ds-map-frame
+{
+  position:relative;
+  height:260px;
+  margin:6px 0 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  overflow:hidden;
+  background:repeating-linear-gradient(0deg,transparent 0 39px,color-mix(in srgb,var(--ds-border) 55%,transparent) 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,color-mix(in srgb,var(--ds-border) 55%,transparent) 39px 40px),linear-gradient(160deg,var(--ds-raised),var(--ds-surface))
+}
+body.ds-shell #userWardMap .ward-label
+{
+  padding:4px 8px;
+  border:1px solid var(--ds-border);
+  border-radius:8px;
+  background:var(--ds-surface);
+  color:var(--ds-muted);
+  font-size:11px;
+  font-weight:700
+}
+.ds-label
+{
+  display:block;
+  margin-bottom:6px;
+  color:var(--ds-muted);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase
+}
+.ds-combo-list li
+{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px
+}
+.ds-combo-count
+{
+  color:var(--ds-faint);
+  font-size:12px;
+  font-variant-numeric:tabular-nums
+}
+.ds-subhead
+{
+  margin:16px 0 10px;
+  color:var(--ds-text);
+  font-size:18px
+}
+.ds-ward-summary
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:14px
+}
+.ds-sum-chip
+{
+  padding:6px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:999px;
+  background:var(--ds-raised);
+  color:var(--ds-muted);
+  font-size:12px
+}
+.ds-sum-chip b
+{
+  margin-left:4px;
+  color:var(--ds-text);
+  font-variant-numeric:tabular-nums
+}
+.ds-card--compact
+{
+  gap:6px;
+  padding:14px;
+  cursor:pointer
+}
+.ds-card--compact:hover,body.ds-shell .ds-card--compact:focus-visible
+{
+  border-color:var(--ds-primary)
+}
+.ds-card--compact .ds-card-meta
+{
+  font-size:11px
+}
+#dsWardComplaints
+{
+  grid-template-columns:1fr
+}
+@media(min-width:901px)
+{
+  .ds-map-layout
+  {
+    grid-template-columns:1.05fr .95fr;
+    align-items:start
+  }
+}
+
 /* ============ TRACK WINDOW (DARK) ============ */
 #trackModal
 {
@@ -11447,5 +11428,107 @@ body.guest .assistant,body.guest .ai-fab
       track.classList.remove('open');
     }
   });
+})();
+  </script>
+  <!-- JavaScript 16 — Ward map: real ward list and complaint counts -->
+  <script>
+   (function(){
+  'use strict';
+  const pick=document.getElementById('dsWardPick');
+  if(!pick)return;
+  const list=document.getElementById('dsWardPickList');
+  const summary=document.getElementById('dsWardSummary');
+  const box=document.getElementById('dsWardComplaints');
+  const title=document.getElementById('userWardName');
+  const ICONS={'Garbage / Sanitation':'🗑️','Street Light':'💡','Road Damage':'🛣️','Water Supply / Leakage':'🚰','Drainage / Sewage':'🚽'};
+  const STATUS_CLASS={'pending':'pending','in progress':'progress','resolved':'resolved'};
+  const KNOWN=['Ward 12 — Civil Lines','Ward 8 — Swaroop Nagar','Ward 4 — Kidwai Nagar','Ward 17 — Kalyanpur'];
+  let all=[];
+  let wards=KNOWN.slice();
+  let current=KNOWN[0];
+
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function fmt(v){
+    if(!v)return '';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    return isNaN(d.getTime())?'':d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+  }
+  function ofWard(w){return all.filter(c=>String(c.ward||'')===w);}
+
+  function drawList(query){
+    const q=String(query||'').trim().toLowerCase();
+    const found=wards.filter(w=>w.toLowerCase().includes(q));
+    list.innerHTML=found.length
+      ?found.map(w=>'<li role="option">'+esc(w)+'<span class="ds-combo-count">'+ofWard(w).length+'</span></li>').join('')
+      :'<li class="ds-combo-none" role="option">No ward matches that name.</li>';
+    list.hidden=false;
+    pick.setAttribute('aria-expanded','true');
+  }
+  function closeList(){list.hidden=true;pick.setAttribute('aria-expanded','false');}
+
+  function card(c){
+    const status=c.status||'Pending';
+    return '<article class="ds-card ds-card--compact" data-code="'+esc(c.complaint_code||'')+'" role="button" tabindex="0" aria-label="Track complaint '+esc(c.complaint_code||'')+'">'
+      +'<div class="ds-card-top"><b>'+esc(c.complaint_code||'Complaint')+'</b>'
+      +'<span class="status '+(STATUS_CLASS[String(status).toLowerCase()]||'pending')+'">'+esc(status)+'</span></div>'
+      +'<p class="ds-card-cat">'+(ICONS[c.category]||'📄')+' '+esc(c.category||'Civic complaint')+'</p>'
+      +'<div class="ds-card-meta"><span>'+esc(fmt(c.created_at)||'Date not given')+'</span></div></article>';
+  }
+
+  function selectWard(w){
+    current=w;
+    pick.value=w;
+    closeList();
+    if(title)title.textContent=w;
+    const rows=ofWard(w);
+    const open=rows.filter(c=>String(c.status||'').toLowerCase()!=='resolved').length;
+    summary.innerHTML='<span class="ds-sum-chip">Complaints<b>'+rows.length+'</b></span>'
+      +'<span class="ds-sum-chip">Open<b>'+open+'</b></span>'
+      +'<span class="ds-sum-chip">Resolved<b>'+(rows.length-open)+'</b></span>';
+    box.innerHTML=rows.length?rows.map(card).join('')
+      :'<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📭</div><p>No complaints in this ward yet.</p></div>';
+  }
+
+  pick.addEventListener('focus',()=>drawList(pick.value));
+  pick.addEventListener('input',()=>drawList(pick.value));
+  pick.addEventListener('keydown',e=>{
+    const items=[...list.querySelectorAll('li')].filter(li=>!li.classList.contains('ds-combo-none'));
+    if(e.key==='Enter'&&items.length){e.preventDefault();selectWard(items[0].firstChild.textContent);}
+    else if(e.key==='Escape'){closeList();}
+  });
+  list.addEventListener('click',e=>{
+    const li=e.target.closest('li');
+    if(li&&!li.classList.contains('ds-combo-none'))selectWard(li.firstChild.textContent);
+  });
+  document.addEventListener('click',e=>{if(!e.target.closest('.ds-combo'))closeList();});
+
+  // A ward card opens Track for its complaint.
+  function openTrack(cardEl){
+    const code=cardEl.dataset.code;
+    if(!code)return;
+    document.getElementById('trackModal').classList.add('open');
+    if(typeof window.showComplaintTrack==='function')window.showComplaintTrack(code);
+  }
+  box.addEventListener('click',e=>{
+    const cardEl=e.target.closest('.ds-card--compact');
+    if(cardEl)openTrack(cardEl);
+  });
+  box.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'&&e.key!==' ')return;
+    const cardEl=e.target.closest('.ds-card--compact');
+    if(cardEl){e.preventDefault();openTrack(cardEl);}
+  });
+
+  async function load(){
+    try{
+      const data=await window.municipalApi.request('/api/complaints');
+      all=data.complaints||[];
+    }catch(err){all=[];}
+    // Any ward seen in real data that is not in the fixed list still shows up.
+    wards=KNOWN.slice();
+    all.forEach(c=>{const w=String(c.ward||'').trim();if(w&&!wards.includes(w))wards.push(w);});
+    selectWard(current);
+  }
+  load();
 })();
   </script>
