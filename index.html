@@ -2397,6 +2397,7 @@ window.municipalApi={
     catch(e){throw new Error('Cannot reach the server at '+(API_BASE||location.origin)+'. Start the backend and try again.');}
     let data={};
     try{data=await res.json();}catch(e){}
+    if(res.status===401){window.municipalApi.clearSession();}
     if(!res.ok||data.ok===false){throw new Error(data.error||('Request failed ('+res.status+')'));}
     return data;
   }
@@ -6361,7 +6362,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       return;
     }
     try{
-      const data=await window.municipalApi.request('/api/complaints?email='+encodeURIComponent(user.email));
+      const data=await window.municipalApi.request('/api/complaints');
       const list=data.complaints||[];
       lastList=list;
       if(mine)renderMine();
@@ -6466,7 +6467,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     try{
       const user=window.municipalApi.user();
       if(user&&user.email){
-        const data=await window.municipalApi.request('/api/complaints?email='+encodeURIComponent(user.email));
+        const data=await window.municipalApi.request('/api/complaints');
         lastList=data.complaints||[];
         complaint=lastList.find(same)||complaint;
       }
@@ -9929,7 +9930,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     box.innerHTML=list.length?list.map(rowHtml).join(''):'<p class="complaint-empty">No complaints yet.</p>';
   }
   async function loadList(){
-    const data=await window.municipalApi.request('/api/complaints?role=officer');
+    const data=await window.municipalApi.request('/api/complaints');
     return data.complaints||[];
   }
 
@@ -12027,7 +12028,7 @@ body.ds-shell #userWardMap .ward-label
     // The ward comes from the newest complaint, because the user table has no ward.
     set('profileWard','—');
     try{
-      const data=await window.municipalApi.request('/api/complaints?email='+encodeURIComponent(user.email||''));
+      const data=await window.municipalApi.request('/api/complaints');
       const first=(data.complaints||[])[0];
       if(first&&first.ward)set('profileWard',first.ward);
     }catch(err){}
@@ -12541,7 +12542,7 @@ body.ds-shell #userWardMap .ward-label
 
   async function load(){
     try{
-      const data=await window.municipalApi.request('/api/complaints?role=officer');
+      const data=await window.municipalApi.request('/api/complaints');
       render(data.complaints||[]);
     }catch(err){
       const msg=err&&err.message?err.message:'Cannot load analytics.';
