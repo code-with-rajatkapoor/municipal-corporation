@@ -4942,125 +4942,29 @@ body:not(.officer-mode) #officerSectionBtn
     </section>
     <!-- ==================== 13. MUNICIPAL NEWS ==================== -->
     <section class="page officer-updates" id="municipalNews">
-     <div class="section-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+     <div class="ds-home-hero">
       <div>
-       <h2 data-i18n="municipal_updates">
-        📰 Municipal Updates
-       </h2>
-       <p data-i18n="municipal_updates_desc">
-        Current civic news, municipal work updates and areas receiving complaints.
+       <p class="ds-eyebrow">
+        Municipal news
+       </p>
+       <h1>
+        Municipal News
+       </h1>
+       <p class="ds-hero-line">
+        Short civic updates from city newspapers and corporation reviews.
        </p>
       </div>
-      <span class="badge" data-i18n="updated_today">
-       ● Updated today
+      <!-- These items are demo text, so the page says so. -->
+      <span class="ds-note">
+       Sample content
       </span>
      </div>
-     <div class="updates-grid">
-      <div class="news-card">
-       <h3 data-i18n="latest_civic_news">
-        Latest Civic News
-       </h3>
-       <div class="update-meta" data-i18n="news_sources_note">
-        Verified web reports • latest available updates
-       </div>
-       <div class="news-item">
-        <a href="https://timesofindia.indiatimes.com/city/kanpur/officials-told-to-rectify-road-related-issues-within-timeframe/articleshow/134490763.cms" rel="noopener" target="_blank">
-         Kanpur: Road-related civic issues
-        </a>
-        <p data-i18n="news_kanpur">
-         Officials were directed to inspect and rectify road-related problems within specified timeframes; road leaks and repair work were also reviewed.
-        </p>
-       </div>
-       <div class="news-item">
-        <a href="https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-municipal-corporation-mayor-holds-meeting-with-all-departments-orders-immediate-road-repairs-2026-09-25" rel="noopener" target="_blank">
-         Kanpur: Road repair coordination
-        </a>
-        <p data-i18n="news_kanpur2">
-         A municipal review meeting discussed damaged roads and coordination with water, PWD, electricity and metro agencies.
-        </p>
-       </div>
-       <div class="news-item">
-        <a href="https://timesofindia.indiatimes.com/city/jaipur/mayor-holds-review-meet-calls-for-single-window-services/articleshow/134599924.cms" rel="noopener" target="_blank">
-         Jaipur: Civic service monitoring
-        </a>
-        <p data-i18n="news_jaipur">
-         A recent review meeting focused on streamlined civic services, field monitoring and prompt public-grievance redressal.
-        </p>
-       </div>
-       <div class="news-item">
-        <a href="https://timesofindia.indiatimes.com/city/madurai/paver-blocks-to-replace-damaged-tar-roads-in-madurai-wards/articleshow/134599789.cms" rel="noopener" target="_blank">
-         Madurai: Road improvement works
-        </a>
-        <p data-i18n="news_madurai">
-         The corporation approved multiple ward-level projects to replace water-damaged tar roads with paver blocks.
-        </p>
-       </div>
-       <button class="btn secondary update-refresh" data-i18n="refresh_updates" id="refreshMunicipalUpdates">
-        ↻ Refresh updates
-       </button>
-      </div>
-      <div class="hotspot-card">
-       <h3 data-i18n="complaint_hotspots">
-        📍 Complaint &amp; Work Hotspots
-       </h3>
-       <div class="update-meta" data-i18n="hotspot_note">
-        Portal complaint data • demo monitoring view
-       </div>
-       <div class="hotspot">
-        <div>
-         <div class="hotspot-name">
-          Ward 12 — Civil Lines
-         </div>
-         <small data-i18n="hotspot_garbage">
-          Garbage / sanitation complaints
-         </small>
-        </div>
-        <div class="hotspot-count">
-         12
-        </div>
-       </div>
-       <div class="hotspot">
-        <div>
-         <div class="hotspot-name">
-          Ward 8 — Swaroop Nagar
-         </div>
-         <small data-i18n="hotspot_lights">
-          Street-light complaints
-         </small>
-        </div>
-        <div class="hotspot-count">
-         8
-        </div>
-       </div>
-       <div class="hotspot">
-        <div>
-         <div class="hotspot-name">
-          Ward 4 — Kidwai Nagar
-         </div>
-         <small data-i18n="hotspot_water">
-          Water leakage / drainage
-         </small>
-        </div>
-        <div class="hotspot-count">
-         6
-        </div>
-       </div>
-       <div class="hotspot">
-        <div>
-         <div class="hotspot-name">
-          Ward 17 — Kalyanpur
-         </div>
-         <small data-i18n="hotspot_roads">
-          Road / maintenance complaints
-         </small>
-        </div>
-        <div class="hotspot-count">
-         5
-        </div>
-       </div>
-       <p data-i18n="hotspot_demo" style="font-size:12px;color:var(--muted);margin-top:14px">
-        Counts shown here are demonstration portal data. Connect the complaint database for live ward-wise counts.
-       </p>
+     <div class="ds-news" id="dsNewsList">
+      <div aria-label="Loading news" class="ds-skeleton" role="status">
+       <span>
+       </span>
+       <span>
+       </span>
       </div>
      </div>
     </section>
@@ -10974,6 +10878,94 @@ body.ds-shell #userWardMap .ward-label
     align-items:start
   }
 }
+/* ============ MUNICIPAL NEWS ============ */
+.ds-news
+{
+  display:grid;
+  gap:12px
+}
+.ds-news-card
+{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:18px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface)
+}
+.ds-news-meta
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  color:var(--ds-faint);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.05em;
+  text-transform:uppercase
+}
+.ds-news-card h2
+{
+  margin:0;
+  color:var(--ds-text);
+  font-size:17px;
+  line-height:1.35
+}
+.ds-news-card p
+{
+  margin:0;
+  color:var(--ds-muted);
+  font-size:14px;
+  line-height:1.55
+}
+.ds-news-more[hidden]
+{
+  display:none
+}
+.ds-news-actions
+{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px
+}
+.ds-news-toggle
+{
+  min-height:44px;
+  padding:0 14px;
+  border:0;
+  border-radius:var(--ds-radius-sm);
+  background:transparent;
+  color:var(--ds-primary);
+  font-family:inherit;
+  font-size:13px;
+  font-weight:800;
+  cursor:pointer
+}
+.ds-news-toggle:hover
+{
+  text-decoration:underline
+}
+.ds-news-source
+{
+  color:var(--ds-muted);
+  font-size:12px;
+  text-decoration:none
+}
+.ds-news-source:hover
+{
+  color:var(--ds-primary)
+}
+@media(min-width:901px)
+{
+  .ds-news
+  {
+    grid-template-columns:1fr 1fr
+  }
+}
+
 
 /* ============ TRACK WINDOW (DARK) ============ */
 #trackModal
@@ -11530,5 +11522,69 @@ body.ds-shell #userWardMap .ward-label
     selectWard(current);
   }
   load();
+})();
+  </script>
+  <!-- JavaScript 17 — Municipal news cards -->
+  <script>
+   (function(){
+  'use strict';
+  const box=document.getElementById('dsNewsList');
+  if(!box)return;
+  // Demo text, kept from the old page. The header carries the "Sample content" chip.
+  const ITEMS=[
+    {source:'The Times of India',url:'https://timesofindia.indiatimes.com/city/kanpur/officials-told-to-rectify-road-related-issues-within-timeframe/articleshow/134490763.cms',
+     title:'Kanpur: Road-related civic issues',
+     short:'Officials were directed to inspect and rectify road-related problems within specified timeframes.',
+     more:'Road leaks and repair work were also reviewed in the same meeting.'},
+    {source:'Amar Ujala',url:'https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-municipal-corporation-mayor-holds-meeting-with-all-departments-orders-immediate-road-repairs-2026-09-25',
+     title:'Kanpur: Road repair coordination',
+     short:'A municipal review meeting discussed damaged roads and coordination with other agencies.',
+     more:'Water, PWD, electricity and metro agencies were asked to plan repair work together.'},
+    {source:'The Times of India',url:'https://timesofindia.indiatimes.com/city/jaipur/mayor-holds-review-meet-calls-for-single-window-services/articleshow/134599924.cms',
+     title:'Jaipur: Civic service monitoring',
+     short:'A recent review meeting focused on streamlined civic services and field monitoring.',
+     more:'The meeting also asked for prompt redressal of public grievances.'},
+    {source:'The Times of India',url:'https://timesofindia.indiatimes.com/city/madurai/paver-blocks-to-replace-damaged-tar-roads-in-madurai-wards/articleshow/134599789.cms',
+     title:'Madurai: Road improvement works',
+     short:'The corporation approved ward-level projects to replace water-damaged tar roads.',
+     more:'The damaged tar roads will be replaced with paver blocks in several wards.'}
+  ];
+
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+  function card(item,index){
+    return '<article class="ds-news-card">'
+      +'<div class="ds-news-meta"><span>Sample content</span><span>'+esc(item.source)+'</span></div>'
+      +'<h2>'+esc(item.title)+'</h2>'
+      +'<p>'+esc(item.short)+'</p>'
+      +'<p class="ds-news-more" id="dsNewsMore'+index+'" hidden>'+esc(item.more)+'</p>'
+      +'<div class="ds-news-actions">'
+      +'<button aria-controls="dsNewsMore'+index+'" aria-expanded="false" class="ds-news-toggle" type="button">Read more</button>'
+      +'<a class="ds-news-source" href="'+esc(item.url)+'" rel="noopener" target="_blank">Open source ↗</a>'
+      +'</div></article>';
+  }
+
+  function render(){
+    if(!ITEMS.length){
+      box.innerHTML='<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📰</div><p>No news items yet.</p></div>';
+      return;
+    }
+    box.innerHTML=ITEMS.map(card).join('');
+  }
+
+  // Read more opens the extra text in place.
+  box.addEventListener('click',e=>{
+    const btn=e.target.closest('.ds-news-toggle');
+    if(!btn)return;
+    const more=document.getElementById(btn.getAttribute('aria-controls'));
+    if(!more)return;
+    const open=more.hidden;
+    more.hidden=!open;
+    btn.setAttribute('aria-expanded',open?'true':'false');
+    btn.textContent=open?'Read less':'Read more';
+  });
+
+  // Keep the skeleton for a moment so the page never jumps in empty.
+  setTimeout(render,250);
 })();
   </script>
