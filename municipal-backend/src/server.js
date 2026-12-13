@@ -192,9 +192,12 @@ app.get('/api/complaints', async (req, res, next) => {
 app.patch('/api/complaints/:id/status', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status, officerResponse, officerId } = req.body;
+    const { status, officerResponse, officerId, officerName } = req.body;
 
-    const updated = await db.updateComplaintStatus({ id, status, officerResponse, officerId });
+    const updated = await db.updateComplaintStatus({ id, status, officerResponse, officerId, officerName });
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Complaint not found.' });
+    }
     res.status(200).json({ ok: true, complaint: updated });
   } catch (err) {
     next(err);

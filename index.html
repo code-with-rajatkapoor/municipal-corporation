@@ -4659,82 +4659,20 @@ body:not(.officer-mode) #officerSectionBtn
         Complaint tracking
        </div>
        <h2 id="trackId">
-        MCC-2026-001245
+        Complaint
        </h2>
       </div>
       <button class="close" data-close="trackModal">
        ×
       </button>
      </div>
-     <div class="timeline">
-      <div class="step done">
-       <div class="circle">
-        ✓
-       </div>
-       <div>
-        <b>
-         Submitted
-        </b>
-        <span>
-         28 Sep • Complaint received successfully
-        </span>
-       </div>
-      </div>
-      <div class="step done">
-       <div class="circle">
-        ✓
-       </div>
-       <div>
-        <b>
-         Verified
-        </b>
-        <span>
-         28 Sep • Details and location verified
-        </span>
-       </div>
-      </div>
-      <div class="step done">
-       <div class="circle">
-        ✓
-       </div>
-       <div>
-        <b>
-         Assigned
-        </b>
-        <span>
-         29 Sep • Sanitation officer assigned
-        </span>
-       </div>
-      </div>
-      <div class="step current">
-       <div class="circle">
-        4
-       </div>
-       <div>
-        <b>
-         In Progress
-        </b>
-        <span>
-         Work team has been notified and action is underway
-        </span>
-       </div>
-      </div>
-      <div class="step">
-       <div class="circle">
-        5
-       </div>
-       <div>
-        <b>
-         Resolved
-        </b>
-        <span>
-         Awaiting completion
-        </span>
-       </div>
-      </div>
+     <!-- Filled from the real complaint by JavaScript 03b. -->
+     <div id="trackSummary">
      </div>
-     <!-- Filled from the complaint's evidence list by JavaScript 03b. -->
-     <div id="trackEvidence"></div>
+     <div class="timeline" id="trackTimeline">
+     </div>
+     <div id="trackEvidence">
+     </div>
     </div>
    </div>
    <div class="modal" id="profileModal">
@@ -5370,6 +5308,50 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     }
   };
 
+  // Real Track window: summary, real status steps and all evidence files.
+  const STATUS_FLOW=['Pending','In Progress','Resolved'];
+
+  function fmtDateTime(v){
+    if(!v)return '';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    if(isNaN(d.getTime()))return '';
+    return d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
+  }
+  function summaryHtml(c){
+    const rows=[
+      ['Category',c.category||'—'],
+      ['Ward',c.ward||'Not given'],
+      ['Address',c.address||'Not given'],
+      ['Submitted',fmtDateTime(c.created_at)||'—']
+    ].map(r=>'<div class="track-row"><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join('');
+    return '<div class="track-summary">'+rows
+      +'<div class="track-row"><span>Current status</span><b class="track-status">'+esc(c.status||'Pending')+'</b></div>'
+      +'</div>';
+  }
+  function timelineHtml(c){
+    const history=Array.isArray(c.status_history)?c.status_history:[];
+    const current=String(c.status||'Pending');
+    if(!history.length){
+      return '<div class="step current"><div class="circle">1</div><div><b>Submitted</b><span>'
+        +esc(fmtDateTime(c.created_at)||'Date not recorded')+' • Complaint received</span></div></div>';
+    }
+    // One step per status, in order. Extra statuses go after the known ones.
+    const labels=STATUS_FLOW.slice();
+    history.forEach(h=>{if(h.status&&!labels.some(l=>l.toLowerCase()===String(h.status).toLowerCase()))labels.push(h.status);});
+    if(current&&!labels.some(l=>l.toLowerCase()===current.toLowerCase()))labels.push(current);
+    const steps=labels.map((label,index)=>{
+      const entries=history.filter(h=>String(h.status||'').toLowerCase()===label.toLowerCase());
+      const last=entries[entries.length-1]||null;
+      const state=label.toLowerCase()===current.toLowerCase()?'current':(last?'done':'future');
+      const circle=state==='future'?'':(state==='done'?'✓':String(index+1));
+      const text=last
+        ? esc(fmtDateTime(last.created_at)||'Time not recorded')+' • '+esc(last.changed_by||'System')
+        : 'Not yet';
+      return '<div class="step '+state+'"><div class="circle">'+circle+'</div><div><b>'+esc(label)+'</b><span>'+text+'</span></div></div>';
+    });
+    return steps.join('');
+  }
+
   // Show every evidence file of a complaint in the Track window.
   function evidenceHtml(list){
     if(!list.length)return '';
@@ -5384,14 +5366,36 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     }).join('');
     return '<div class="track-evidence"><b>Uploaded evidence ('+list.length+')</b><div class="evidence-grid">'+items+'</div></div>';
   }
-  window.showComplaintEvidence=function(code){
-    const box=document.getElementById('trackEvidence');
-    const title=document.getElementById('trackId');
+  window.showComplaintTrack=async function(code){
     const text=String(code||'').trim();
+    const title=document.getElementById('trackId');
+    const summary=document.getElementById('trackSummary');
+    const timeline=document.getElementById('trackTimeline');
+    const box=document.getElementById('trackEvidence');
     if(title&&text)title.textContent=text;
-    if(!box)return;
-    const complaint=lastList.find(c=>String(c.complaint_code||'').toUpperCase()===text.toUpperCase());
-    box.innerHTML=complaint?evidenceHtml(complaint.evidence_urls||[]):'';
+    if(summary)summary.innerHTML='<p class="complaint-empty">Loading…</p>';
+    if(timeline)timeline.innerHTML='';
+    if(box)box.innerHTML='';
+
+    const same=c=>String(c.complaint_code||'').toUpperCase()===text.toUpperCase();
+    let complaint=lastList.find(same)||null;
+    // Read fresh data so a status change made elsewhere shows up.
+    try{
+      const user=window.municipalApi.user();
+      if(user&&user.email){
+        const data=await window.municipalApi.request('/api/complaints?email='+encodeURIComponent(user.email));
+        lastList=data.complaints||[];
+        complaint=lastList.find(same)||complaint;
+      }
+    }catch(err){}
+
+    if(!complaint){
+      if(summary)summary.innerHTML='<p class="complaint-empty">Complaint details not found.</p>';
+      return;
+    }
+    if(summary)summary.innerHTML=summaryHtml(complaint);
+    if(timeline)timeline.innerHTML=timelineHtml(complaint);
+    if(box)box.innerHTML=evidenceHtml(complaint.evidence_urls||[]);
   };
 
   // These rows are built after load, so handle their buttons here.
@@ -5400,8 +5404,8 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     if(!btn)return;
     if(btn.classList.contains('track-btn')){
       const code=btn.closest('.complaint').querySelector('main b').textContent;
-      window.showComplaintEvidence(code);
       document.getElementById('trackModal').classList.add('open');
+      window.showComplaintTrack(code);
       return;
     }
     if(btn.classList.contains('feedback-btn')){document.getElementById('feedbackModal').classList.add('open');return;}
@@ -5423,6 +5427,79 @@ const desc=document.getElementById('description');desc.addEventListener('input',
      color:#7b8e9b;
      font-size:12px;
      margin:10px 0
+   }
+   .track-summary
+   {
+     display:grid;
+     grid-template-columns:1fr 1fr;
+     gap:8px 14px;
+     margin-bottom:16px
+   }
+   .track-row
+   {
+     display:flex;
+     flex-direction:column;
+     gap:2px;
+     min-width:0
+   }
+   .track-row span
+   {
+     font-size:9px;
+     text-transform:uppercase;
+     letter-spacing:.04em;
+     color:#8a9aa6
+   }
+   .track-row b
+   {
+     font-size:11px;
+     color:#22455c;
+     overflow-wrap:anywhere
+   }
+   .track-row b.track-status
+   {
+     color:#0b67b2
+   }
+   .step.future b
+   {
+     color:#9aa9b4
+   }
+   .step.future .circle
+   {
+     background:#eef4f8;
+     color:#b3c1cb
+   }
+   @media(max-width:560px)
+   {
+     .modal-card
+     {
+       padding:18px 14px;
+       border-radius:14px
+     }
+     .track-summary
+     {
+       grid-template-columns:1fr
+     }
+     .track-evidence img
+     {
+       width:64px;
+       height:64px
+     }
+     .step
+     {
+       gap:10px;
+       padding-bottom:16px
+     }
+     .step:before
+     {
+       left:11px;
+       top:24px
+     }
+     .circle
+     {
+       width:24px;
+       height:24px;
+       font-size:10px
+     }
    }
    .track-evidence
    {

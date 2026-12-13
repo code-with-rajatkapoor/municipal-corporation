@@ -47,6 +47,15 @@ db.exec(`
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
+  CREATE TABLE IF NOT EXISTS complaint_status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    complaint_id INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    changed_by TEXT NOT NULL DEFAULT 'System',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (complaint_id) REFERENCES complaints(id) ON DELETE CASCADE
+  );
+
   CREATE TABLE IF NOT EXISTS pickups (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     address TEXT NOT NULL,
@@ -99,6 +108,23 @@ function verifyToken(token) {
 }
 
 // --- Complaint Helper Functions ---
+// Status changes are kept in complaint_status_history, oldest first.
+function getStatusHistory(complaintId) {
+  return db.prepare(`
+    SELECT status, changed_by, created_at
+    FROM complaint_status_history
+    WHERE complaint_id = ?
+    ORDER BY created_at ASC, id ASC
+  `).all(complaintId);
+}
+
+function addStatusHistory(complaintId, status, changedBy) {
+  db.prepare(`
+    INSERT INTO complaint_status_history (complaint_id, status, changed_by)
+    VALUES (?, ?, ?)
+  `).run(complaintId, status, changedBy || 'System');
+}
+
 // A complaint stores all evidence paths as a JSON list. The first path also goes
 // into evidence_url so older code still finds one file.
 function publicComplaint(row) {
@@ -114,7 +140,12 @@ function publicComplaint(row) {
   }
   if (!urls.length && row.evidence_url) urls = [row.evidence_url];
   const { evidence_urls, ...rest } = row;
-  return { ...rest, evidence_url: urls[0] || null, evidence_urls: urls };
+  return {
+    ...rest,
+    evidence_url: urls[0] || null,
+    evidence_urls: urls,
+    status_history: getStatusHistory(row.id)
+  };
 }
 
 async function createComplaint({ description, category, ward, address, citizenEmail, evidenceUrl, evidenceUrls }) {
@@ -126,6 +157,7 @@ async function createComplaint({ description, category, ward, address, citizenEm
   `);
   const info = stmt.run(complaintCode, description, category, ward || null, address || null, citizenEmail || null, urls[0] || null, urls.length ? JSON.stringify(urls) : null);
 
+  addStatusHistory(info.lastInsertRowid, 'Pending', 'System');
   return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ?').get(info.lastInsertRowid));
 }
 
@@ -139,7 +171,10 @@ async function getComplaints({ email, role } = {}) {
   return db.prepare('SELECT * FROM complaints ORDER BY created_at DESC').all().map(publicComplaint);
 }
 
-async function updateComplaintStatus({ id, status, officerResponse, officerId }) {
+async function updateComplaintStatus({ id, status, officerResponse, officerId, officerName }) {
+  const before = db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(id, id);
+  if (!before) return null;
+
   const stmt = db.prepare(`
     UPDATE complaints
     SET status = COALESCE(?, status),
@@ -148,6 +183,13 @@ async function updateComplaintStatus({ id, status, officerResponse, officerId })
     WHERE id = ? OR complaint_code = ?
   `);
   stmt.run(status || null, officerResponse || null, officerId || null, id, id);
+
+  const changedTo = String(status || '').trim();
+  const sameStatus = changedTo && changedTo.toLowerCase() === String(before.status || '').toLowerCase();
+  if (changedTo && !sameStatus) {
+    addStatusHistory(before.id, changedTo, officerName || officerId || 'System');
+  }
+
   return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(id, id));
 }
 
