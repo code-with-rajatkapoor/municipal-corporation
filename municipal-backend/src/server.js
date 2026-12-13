@@ -31,11 +31,7 @@ app.use(express.urlencoded({ extended: true }));
 // Serve static uploaded files
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
-// Enforce JWT_SECRET in production
-if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
-  console.error('FATAL ERROR: JWT_SECRET environment variable is missing!');
-  process.exit(1);
-}
+// JWT_SECRET is checked in db.js at startup, so it is required in every environment.
 
 // ==========================================
 // 2. SECURITY: RATE LIMITING
@@ -90,6 +86,36 @@ async function removeFiles(files) {
 }
 
 // ==========================================
+// 3b. AUTH MIDDLEWARE
+// ==========================================
+// Read the Bearer token, verify it, and put the user on req.user.
+// A missing, expired or bad token always answers 401, never 500.
+function requireAuth(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader.trim();
+  if (!token) {
+    return res.status(401).json({ ok: false, error: 'Please login again.' });
+  }
+  try {
+    const payload = db.verifyToken(token);
+    req.user = { id: payload.id, email: payload.email, role: payload.role, name: payload.name };
+    next();
+  } catch (err) {
+    return res.status(401).json({ ok: false, error: 'Please login again.' });
+  }
+}
+
+// Allow only the roles listed. Anything else is 403.
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ ok: false, error: 'You do not have permission for this action.' });
+    }
+    next();
+  };
+}
+
+// ==========================================
 // 4. API ROUTES
 // ==========================================
 
@@ -137,17 +163,10 @@ app.post('/api/auth/login', async (req, res, next) => {
   }
 });
 
-app.get('/api/me', (req, res, next) => {
+app.get('/api/me', requireAuth, (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader) {
-      return res.status(401).json({ ok: false, error: 'No authorization token provided.' });
-    }
-
-    const token = authHeader.split(' ')[1];
-    const payload = db.verifyToken(token);
     // Read the stored row so the profile can show the phone and join date.
-    const user = db.getUserById(payload.id) || payload;
+    const user = db.getUserById(req.user.id) || req.user;
     res.status(200).json({ ok: true, user });
   } catch (err) {
     next(err);
@@ -155,9 +174,9 @@ app.get('/api/me', (req, res, next) => {
 });
 
 // --- Complaints Routes ---
-app.post('/api/complaints', upload.array('evidence', MAX_EVIDENCE_FILES), async (req, res, next) => {
+app.post('/api/complaints', requireAuth, upload.array('evidence', MAX_EVIDENCE_FILES), async (req, res, next) => {
   try {
-    const { description, category, ward, address, citizenEmail } = req.body;
+    const { description, category, ward, address } = req.body;
 
     if (!description || !category) {
       await removeFiles(req.files);
@@ -171,7 +190,7 @@ app.post('/api/complaints', upload.array('evidence', MAX_EVIDENCE_FILES), async 
       category,
       ward,
       address,
-      citizenEmail,
+      citizenEmail: req.user.email,
       evidenceUrls
     });
 
@@ -181,22 +200,41 @@ app.post('/api/complaints', upload.array('evidence', MAX_EVIDENCE_FILES), async 
   }
 });
 
-app.get('/api/complaints', async (req, res, next) => {
+app.get('/api/complaints', requireAuth, async (req, res, next) => {
   try {
-    const { email, role } = req.query;
-    const complaints = await db.getComplaints({ email, role });
+    // Citizens only see their own complaints, matched from the token.
+    // Officers and admins see all; they may filter by status or ward.
+    const { status, ward } = req.query;
+    const complaints = await db.getComplaints({
+      email: req.user.email,
+      role: req.user.role,
+      status,
+      ward
+    });
     res.status(200).json({ ok: true, complaints });
   } catch (err) {
     next(err);
   }
 });
 
-app.patch('/api/complaints/:id/status', async (req, res, next) => {
+app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'admin'), async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status, officerResponse, officerId, officerName } = req.body;
+    const { status, officerResponse } = req.body;
 
-    const updated = await db.updateComplaintStatus({ id, status, officerResponse, officerId, officerName });
+    const allowed = ['Pending', 'In Progress', 'Resolved', 'Rejected'];
+    if (!status || !allowed.includes(status)) {
+      return res.status(400).json({ ok: false, error: 'Invalid status. Use Pending, In Progress, Resolved or Rejected.' });
+    }
+
+    // Officer id and name come from the token, not the request body.
+    const updated = await db.updateComplaintStatus({
+      id,
+      status,
+      officerResponse,
+      officerId: req.user.id,
+      officerName: req.user.name || req.user.email
+    });
     if (!updated) {
       return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     }
@@ -207,20 +245,19 @@ app.patch('/api/complaints/:id/status', async (req, res, next) => {
 });
 
 // --- Pickups Routes ---
-app.post('/api/pickups', async (req, res, next) => {
+app.post('/api/pickups', requireAuth, async (req, res, next) => {
   try {
-    const { address, wasteType, scheduledDate, citizenEmail } = req.body;
-    const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail });
+    const { address, wasteType, scheduledDate } = req.body;
+    const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail: req.user.email });
     res.status(201).json({ ok: true, pickup });
   } catch (err) {
     next(err);
   }
 });
 
-app.get('/api/pickups', async (req, res, next) => {
+app.get('/api/pickups', requireAuth, async (req, res, next) => {
   try {
-    const { email } = req.query;
-    const pickups = await db.getPickups(email);
+    const pickups = await db.getPickups(req.user.email, req.user.role);
     res.status(200).json({ ok: true, pickups });
   } catch (err) {
     next(err);
@@ -228,7 +265,7 @@ app.get('/api/pickups', async (req, res, next) => {
 });
 
 // --- Admin Analytics Routes ---
-app.get('/api/admin/stats', async (req, res, next) => {
+app.get('/api/admin/stats', requireAuth, async (req, res, next) => {
   try {
     const stats = await db.getAdminStats();
     res.status(200).json({ ok: true, stats });

@@ -4,7 +4,12 @@ const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
+// JWT_SECRET is required in every environment. Stop at startup if it is missing.
+if (!process.env.JWT_SECRET) {
+  console.error('FATAL ERROR: JWT_SECRET is missing. Set it in the environment before starting the server.');
+  process.exit(1);
+}
+const JWT_SECRET = process.env.JWT_SECRET;
 
 // Database file comes from DATABASE_FILE. Relative paths are resolved from the backend folder.
 const databaseFile = process.env.DATABASE_FILE || './data/municipal.db';
@@ -166,14 +171,18 @@ async function createComplaint({ description, category, ward, address, citizenEm
   return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ?').get(info.lastInsertRowid));
 }
 
-async function getComplaints({ email, role } = {}) {
+async function getComplaints({ email, role, status, ward } = {}) {
+  // Officers and admins see every complaint; they may filter by status or ward.
   if (role === 'officer' || role === 'admin') {
-    return db.prepare('SELECT * FROM complaints ORDER BY created_at DESC').all().map(publicComplaint);
+    const clauses = [];
+    const params = [];
+    if (status) { clauses.push('status = ?'); params.push(status); }
+    if (ward) { clauses.push('ward = ?'); params.push(ward); }
+    const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
+    return db.prepare('SELECT * FROM complaints ' + where + ' ORDER BY created_at DESC').all(...params).map(publicComplaint);
   }
-  if (email) {
-    return db.prepare('SELECT * FROM complaints WHERE citizen_email = ? ORDER BY created_at DESC').all(email).map(publicComplaint);
-  }
-  return db.prepare('SELECT * FROM complaints ORDER BY created_at DESC').all().map(publicComplaint);
+  // A citizen only ever sees their own complaints, matched from the token.
+  return db.prepare('SELECT * FROM complaints WHERE citizen_email = ? ORDER BY created_at DESC').all(email).map(publicComplaint);
 }
 
 async function updateComplaintStatus({ id, status, officerResponse, officerId, officerName }) {
@@ -208,11 +217,13 @@ async function schedulePickup({ address, wasteType, scheduledDate, citizenEmail 
   return db.prepare('SELECT * FROM pickups WHERE id = ?').get(info.lastInsertRowid);
 }
 
-async function getPickups(email) {
-  if (email) {
-    return db.prepare('SELECT * FROM pickups WHERE citizen_email = ? ORDER BY created_at DESC').all(email);
+async function getPickups(email, role) {
+  // Officers and admins see every pickup request.
+  if (role === 'officer' || role === 'admin') {
+    return db.prepare('SELECT * FROM pickups ORDER BY created_at DESC').all();
   }
-  return db.prepare('SELECT * FROM pickups ORDER BY created_at DESC').all();
+  // A citizen only sees their own pickup requests.
+  return db.prepare('SELECT * FROM pickups WHERE citizen_email = ? ORDER BY created_at DESC').all(email);
 }
 
 // --- Admin Analytics Helper Functions ---
