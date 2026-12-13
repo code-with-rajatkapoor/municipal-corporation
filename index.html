@@ -1600,7 +1600,25 @@ body.ds-shell :focus-visible,.ds-drawer :focus-visible,.ds-bottomnav button:focu
   body.ds-shell .brand
   {
     order:2;
-    flex:1 1 auto
+    flex:1 1 auto;
+    min-width:0
+  }
+  /* Smaller brand so the first row stays on one line at 360 px. */
+  body.ds-shell .brand-mark
+  {
+    width:32px;
+    height:32px;
+    font-size:14px
+  }
+  body.ds-shell .brand b
+  {
+    font-size:13px;
+    white-space:nowrap
+  }
+  body.ds-shell .brand small
+  {
+    font-size:10px;
+    white-space:nowrap
   }
   /* Second row: the user chip with the avatar, name and logout. */
   body.ds-shell .user-chip
