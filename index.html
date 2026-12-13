@@ -1285,9 +1285,35 @@ html[data-theme="dark"] body:before
 }
 .portal-wrapper.boot-login .error-badge
 {
-  background:rgba(248,113,113,.12);
-  border:1px solid rgba(248,113,113,.4);
-  color:#FCA5A5
+  background:color-mix(in srgb,var(--ds-danger) 14%,transparent);
+  border:1px solid color-mix(in srgb,var(--ds-danger) 40%,transparent);
+  color:var(--ds-danger)
+}
+.portal-wrapper.boot-login .success-badge
+{
+  background:color-mix(in srgb,var(--ds-success) 14%,transparent);
+  border:1px solid color-mix(in srgb,var(--ds-success) 40%,transparent);
+  color:var(--ds-success)
+}
+.portal-wrapper.boot-login select
+{
+  min-height:44px;
+  background:var(--ds-bg);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  color:var(--ds-text)
+}
+.portal-wrapper.boot-login select.invalid
+{
+  border-color:var(--ds-danger)
+}
+.portal-wrapper.boot-login .strength
+{
+  background:var(--ds-border)
+}
+.portal-wrapper.boot-login .strength-text
+{
+  color:var(--ds-muted)
 }
 .portal-wrapper.boot-login .help-text
 {
@@ -1434,6 +1460,15 @@ body.ds-shell .user-chip #logout.icon-btn:hover
 {
   border-color:var(--ds-primary);
   color:var(--ds-primary)
+}
+/* The drawer button belongs to the citizen shell only (officer mode keeps its own bar). */
+.ds-menu-btn
+{
+  display:none
+}
+body.ds-shell .ds-menu-btn
+{
+  display:inline-grid
 }
 .ds-nav
 {
@@ -1622,6 +1657,11 @@ body.ds-shell :focus-visible,.ds-drawer :focus-visible,.ds-bottomnav button:focu
   body.ds-shell .dashboard
   {
     padding-bottom:calc(96px + env(safe-area-inset-bottom))
+  }
+  /* A window sits above the page, so the bar steps aside. */
+  body.ds-shell:has(.modal.open) .ds-bottomnav
+  {
+    display:none
   }
 }
 /* ============ DARK HOME DASHBOARD ============ */
@@ -2397,9 +2437,14 @@ registrationForm.addEventListener('submit',async function(event){
   if(!/^\d{10}$/.test(mobile)){setError('mobile','Enter exactly 10 digits.');ok=false}
   if(!type){setError('id-proof','Select an ID proof type.');ok=false}
   else if(!validId(type,idNumber)){setError('id-number',type==='aadhar'?'Aadhar must contain 12 digits.':type==='pan'?'PAN must look like ABCDE1234F.':'Enter a valid driving licence number.');ok=false}
+  // The demo OTP check sits here so every field error shows at once.
+  const regOtp=document.getElementById('registrationOtp').value.trim();
+  if(regOtp!=='123456'){setError('registrationOtp','Enter the valid 6-digit OTP. Demo OTP: 123456');ok=false}
   if(!ok){focusFirstError(this);return}
   const btn=this.querySelector('.submit-btn')||document.getElementById('registerSubmit');
-  if(btn)btn.disabled=true;
+  // Show a loading state while the server creates the account.
+  const btnLabel=btn?btn.textContent:'';
+  if(btn){btn.disabled=true;btn.textContent='Creating account…';}
   try{
     const data=await municipalApi.request('/api/auth/register',{method:'POST',body:{name:(first+' '+last).trim(),email,password,phone:mobile}});
     account={email,password,first,last,user:data.user};
@@ -2414,7 +2459,7 @@ registrationForm.addEventListener('submit',async function(event){
     else if(typeof toast==='function')toast(msg);
     else setError('email',msg);
   }finally{
-    if(btn)btn.disabled=false;
+    if(btn){btn.disabled=false;btn.textContent=btnLabel;}
   }
 });
 
@@ -8763,15 +8808,8 @@ body.officer-mode #emergencyNavBtn
   otpButton('sendOfficerOtp','officerOtp');
   const officerMobile=byId('login-officer-mobile');
   officerMobile?.addEventListener('input',()=>officerMobile.value=officerMobile.value.replace(/\D/g,'').slice(0,10));
-  const registrationForm=byId('registrationForm');
-  registrationForm?.addEventListener('submit',e=>{
-    const otp=byId('registrationOtp')?.value.trim();
-    if(otp!==DEMO_OTP){
-      e.preventDefault(); e.stopImmediatePropagation();
-      const box=byId('registrationOtp-error'); if(box){box.textContent='Enter the valid 6-digit OTP. Demo OTP: 123456';box.classList.add('error')}
-      byId('registrationOtp')?.focus();
-    }
-  },true);
+  // The registration OTP check moved into the main submit handler, so a
+  // half-filled form shows every inline error in one go.
   const officerForm=byId('officerLoginForm');
   officerForm?.addEventListener('submit',e=>{
     const mobile=byId('login-officer-mobile')?.value.trim();
@@ -9996,6 +10034,8 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     if(!PORTAL)return;
     PORTAL.style.display='block';
     PORTAL.classList.toggle('boot-login',Boolean(login));
+    // The floating help button must not cover a login or register card.
+    document.body.classList.toggle('guest',Boolean(login));
   }
   function fadeOutSplash(){
     if(!SPLASH)return;
@@ -10013,6 +10053,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
       user:user
     };
     municipalApi.setSession(Object.assign({},saved,user),municipalApi.token());
+    document.body.classList.remove('guest');
     launchApp('user');
   }
   function showLogin(){
@@ -10056,15 +10097,14 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   }
 
   if(RETRY)RETRY.addEventListener('click',boot);
-  // The register screen stays on the old light design for now.
-  const registerLink=document.getElementById('showRegister');
-  if(registerLink)registerLink.addEventListener('click',()=>PORTAL.classList.remove('boot-login'));
+  // Login and register share the same dark card styles.
   const loginLink=document.getElementById('showLogin');
   if(loginLink)loginLink.addEventListener('click',()=>PORTAL.classList.add('boot-login'));
   // Logout returns to the dark login screen and forgets the saved token.
   const logoutBtn=document.getElementById('logout');
-  if(logoutBtn)logoutBtn.addEventListener('click',()=>{
+  if(logoutBtn)  logoutBtn.addEventListener('click',()=>{
     municipalApi.clearSession();
+    document.body.classList.add('guest');
     setTimeout(()=>{PORTAL.classList.add('boot-login');},0);
   });
 
@@ -10174,5 +10214,18 @@ body.ds-shell #home .citizen-overview-stats
 body.ds-shell #contrast
 {
   display:none
+}
+/* The floating help button must never sit on a login or register card. */
+body.guest .assistant,body.guest .ai-fab
+{
+  display:none
+}
+@media(max-width:900px)
+{
+  /* Lift it above the fixed bottom bar. */
+  body.ds-shell .assistant,body.ds-shell .ai-fab
+  {
+    bottom:calc(80px + env(safe-area-inset-bottom))
+  }
 }
   </style>
