@@ -4560,76 +4560,139 @@ body:not(.officer-mode) #officerSectionBtn
     </section>
     <!-- ==================== 11. ADMIN / OFFICER MANAGEMENT ==================== -->
     <section class="page" id="admin">
-     <div class="hero">
+     <div class="ds-home-hero">
       <div>
-       <div class="eyebrow">
-        User Administration
-       </div>
+       <p class="ds-eyebrow">
+        User administration
+       </p>
        <h1>
         Admin Dashboard
        </h1>
-       <p>
-        Manage citizen complaints, citizen accounts, correction requests and feedback. Officer field-work tools are kept in the separate Officer Section.
+       <p class="ds-hero-line">
+        Citizen complaints, accounts and feedback. Officer field work stays in the Officer Section.
        </p>
       </div>
      </div>
-     <div class="stats">
-      <div class="card stat">
-       <label>
-        Total Complaints
-       </label>
-       <strong id="adminStatTotal">
+     <div class="ds-stats">
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         Total complaints
+        </span>
+        <i class="ds-dot">
+        </i>
+       </div>
+       <b class="ds-num" id="adminStatTotal">
         0
-       </strong>
-       <span class="trend">
-        From the database
-       </span>
+       </b>
       </div>
-      <div class="card stat">
-       <label>
-        Pending
-       </label>
-       <strong id="adminStatPending">
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         Pending
+        </span>
+        <i class="ds-dot pending">
+        </i>
+       </div>
+       <b class="ds-num" id="adminStatPending">
         0
-       </strong>
-       <span class="trend">
-        Needs attention
-       </span>
+       </b>
       </div>
-      <div class="card stat">
-       <label>
-        In Progress
-       </label>
-       <strong id="adminStatProgress">
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         In progress
+        </span>
+        <i class="ds-dot progress">
+        </i>
+       </div>
+       <b class="ds-num" id="adminStatProgress">
         0
-       </strong>
-       <span class="trend">
-        Work started
-       </span>
+       </b>
       </div>
-      <div class="card stat">
-       <label>
-        Resolved
-       </label>
-       <strong id="adminStatResolved">
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         Resolved
+        </span>
+        <i class="ds-dot resolved">
+        </i>
+       </div>
+       <b class="ds-num" id="adminStatResolved">
         0
-       </strong>
-       <span class="trend">
-        Closed cases
-       </span>
+       </b>
       </div>
      </div>
-     <div class="card section" style="margin-top:16px">
-      <h3>
-       All Complaints
-      </h3>
-      <p class="muted" style="font-size:12px">
-       Live complaints from the municipal database.
-      </p>
-      <div id="adminComplaintList">
-       <p class="complaint-empty">
-        Loading complaints…
-       </p>
+     <div class="ds-panel" id="adminListPanel">
+      <div class="ds-panel-head">
+       <h2>
+        All Complaints
+       </h2>
+       <span class="ds-muted" id="adminRowCount">
+        Live data
+       </span>
+      </div>
+      <div class="admin-filters">
+       <label class="ds-label" for="adminSearch">
+        Search
+       </label>
+       <input class="ds-input" id="adminSearch" placeholder="Code, ward or citizen email" type="search"/>
+       <label class="ds-label" for="adminFilter">
+        Status
+       </label>
+       <select class="ds-input" id="adminFilter">
+        <option value="all">
+         All statuses
+        </option>
+        <option value="pending">
+         Pending
+        </option>
+        <option value="in progress">
+         In progress
+        </option>
+        <option value="resolved">
+         Resolved
+        </option>
+       </select>
+       <button class="ds-btn ds-btn--secondary" id="adminReset" type="button">
+        Reset
+       </button>
+      </div>
+      <div class="admin-table-wrap">
+       <table class="admin-table" id="adminTable">
+        <thead>
+         <tr>
+          <th>
+           Code
+          </th>
+          <th>
+           Citizen
+          </th>
+          <th>
+           Ward
+          </th>
+          <th>
+           Category
+          </th>
+          <th>
+           Date
+          </th>
+          <th>
+           Status
+          </th>
+         </tr>
+        </thead>
+        <tbody>
+         <tr>
+          <td colspan="6">
+           Loading complaints…
+          </td>
+         </tr>
+        </tbody>
+       </table>
+      </div>
+      <!-- Hidden list kept for the shared loader. The table is the visible view. -->
+      <div class="ds-hidden-field" id="adminComplaintList">
       </div>
      </div>
      <div class="grid2">
@@ -5549,9 +5612,11 @@ body:not(.officer-mode) #officerSectionBtn
     </div>
     <div class="timeline" id="ocTimeline">
     </div>
-    <div id="ocEvidence">
+    <div id="ocCitizen" class="oc-citizen">
     </div>
-    <div class="field" style="margin-top:14px">
+    <div id="ocEvidence" class="oc-evidence">
+    </div>
+    <div class="oc-status">
      <label for="ocStatus">
       Change status
      </label>
@@ -5567,9 +5632,20 @@ body:not(.officer-mode) #officerSectionBtn
       </option>
      </select>
     </div>
-    <button class="primary" id="ocSave" style="margin-top:12px">
-     Save status
-    </button>
+    <div class="oc-field">
+     <label for="ocReply">
+      Reply to citizen
+     </label>
+     <textarea id="ocReply" maxlength="400" placeholder="Write a short update for the citizen..." rows="3"></textarea>
+    </div>
+    <div class="oc-actions">
+     <button class="ds-btn ds-btn--primary" id="ocSave" type="button">
+      Save status
+     </button>
+     <button class="ds-btn ds-btn--primary" id="ocReplyBtn" type="button">
+      Send reply
+     </button>
+    </div>
    </div>
   </div>
   <div class="modal" id="trackModal">
@@ -5851,7 +5927,7 @@ body:not(.officer-mode) #officerSectionBtn
      </button>
     </div>
    </div>
-   <div class="modal" id="officerLoginModal" style="display:none">
+   <div class="modal" id="officerLoginModal">
     <div class="modal-card officer-login-card">
      <div class="modal-head">
       <div>
@@ -6368,9 +6444,10 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       ['Submitted',fmtDateTime(c.created_at)||'—'],
       ['Photos',files?String(files):'None']
     ].map(r=>'<div class="ds-track-cell"><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join('');
+    const reply=c.officer_response?('<div class="ds-track-reply"><b>Official reply</b><p>'+esc(c.officer_response)+'</p></div>'):'';
     return '<div class="ds-track-head"><p class="ds-track-cat">'+(ICONS[c.category]||'📄')+' '+esc(c.category||'Civic complaint')+'</p>'
       +'<span class="status '+statusClass(c.status||'Pending')+'">'+esc(c.status||'Pending')+'</span></div>'
-      +'<div class="ds-track-grid">'+cells+'</div>';
+      +'<div class="ds-track-grid">'+cells+'</div>'+reply;
   }
   window.showComplaintTrack=async function(code){
     const text=String(code||'').trim();
@@ -9863,6 +9940,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
       fillStats(list,'adminStat');
       renderList(list,document.getElementById('officerComplaintList'));
       renderList(list,document.getElementById('adminComplaintList'));
+      if(window.renderAdminTable)window.renderAdminTable(list);
       try{
         const stats=(await window.municipalApi.request('/api/admin/stats')).stats||{};
         const set=(id,v)=>{const el=document.getElementById(id);if(el&&v!==undefined)el.textContent=v;};
@@ -9892,6 +9970,9 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     document.getElementById('ocStatus').value=wanted||'Pending';
     document.getElementById('officerComplaintModal').classList.add('open');
   }
+
+  // The detail window is reused after a save or a reply.
+  window.showOfficerDetail=showDetail;
 
   document.addEventListener('click',e=>{
     const btn=e.target.closest('.officer-open-complaint');
@@ -10062,7 +10143,12 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   document.getElementById('dsDrawerOfficer').addEventListener('click',e=>{
     e.preventDefault();
     closeDrawer();
-    document.getElementById('officerSectionBtn').click();
+    // Verified officers go straight in, others get the dark login card.
+    if(document.body.classList.contains('officer-mode')){
+      if(typeof page==='function')page('officer');
+      return;
+    }
+    document.getElementById('officerLoginModal').classList.add('open');
   });
   // The floating helpers are hidden in the dark shell, so help lives here.
   document.getElementById('dsDrawerHelp').addEventListener('click',e=>{
@@ -12468,3 +12554,907 @@ body.ds-shell #userWardMap .ward-label
   load();
 })();
   </script>
+  <style>
+   /* Admin table, filters and stat pills in the dark design. */
+#admin .ds-stats
+{
+  margin-bottom:14px
+}
+#admin .ds-panel
+{
+  margin-bottom:14px;
+  padding:16px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface)
+}
+.admin-filters
+{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  margin-bottom:14px
+}
+.admin-filters .ds-label
+{
+  color:var(--ds-muted);
+  font-size:11px
+}
+.admin-filters .ds-input
+{
+  min-height:44px;
+  background:var(--ds-raised);
+  border:1px solid var(--ds-border);
+  color:var(--ds-text)
+}
+.admin-filters #adminSearch
+{
+  grid-column:1 / -1
+}
+.admin-filters #adminReset
+{
+  min-height:44px
+}
+.admin-table-wrap
+{
+  overflow-x:auto;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm)
+}
+.admin-table
+{
+  width:100%;
+  min-width:640px;
+  border-collapse:collapse
+}
+.admin-table th
+{
+  padding:11px 14px;
+  background:var(--ds-raised);
+  color:var(--ds-muted);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  text-align:left;
+  white-space:nowrap
+}
+.admin-table td
+{
+  padding:12px 14px;
+  border-top:1px solid var(--ds-border);
+  color:var(--ds-text);
+  font-size:12px;
+  vertical-align:middle
+}
+.admin-table td.sub
+{
+  color:var(--ds-muted)
+}
+.admin-table tr:hover td
+{
+  background:var(--ds-raised)
+}
+.admin-table td.empty-row
+{
+  color:var(--ds-muted);
+  text-align:center;
+  padding:26px 14px
+}
+.admin-badge
+{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 10px;
+  border-radius:99px;
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  font-size:11px;
+  font-weight:700;
+  white-space:nowrap
+}
+.admin-badge--pending
+{
+  color:var(--ds-warn);
+  border-color:rgba(251,191,36,.35)
+}
+.admin-badge--progress
+{
+  color:var(--ds-info);
+  border-color:rgba(96,165,250,.35)
+}
+.admin-badge--resolved
+{
+  color:var(--ds-success);
+  border-color:rgba(163,230,53,.35)
+}
+.admin-badge--danger
+{
+  color:var(--ds-danger);
+  border-color:rgba(248,113,113,.35)
+}
+#admin .quick button
+{
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  text-align:left;
+  min-height:44px
+}
+#admin .quick button:hover
+{
+  border-color:var(--ds-primary)
+}
+#admin .quick button b
+{
+  color:var(--ds-text)
+}
+#admin .quick button span
+{
+  color:var(--ds-muted)
+}
+#admin .card.section,
+#admin .card.section.officer-only
+{
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface);
+  color:var(--ds-text)
+}
+#admin .card.section h3
+{
+  color:var(--ds-text)
+}
+#admin .officer-only.card.section p
+{
+  color:var(--ds-muted)!important
+}
+@media(min-width:701px)
+{
+  .admin-filters
+  {
+    grid-template-columns:minmax(0,2fr) 160px 120px
+  }
+  .admin-filters .ds-label
+  {
+    display:none
+  }
+  .admin-filters #adminSearch
+  {
+    grid-column:auto
+  }
+}
+  </style>
+  <!-- JavaScript 22 — Admin table with search and status filter -->
+  <script>
+   (function(){
+  'use strict';
+  const table=document.getElementById('adminTable');
+  if(!table)return;
+  const tbody=table.querySelector('tbody');
+  const search=document.getElementById('adminSearch');
+  const filter=document.getElementById('adminFilter');
+  const reset=document.getElementById('adminReset');
+  const count=document.getElementById('adminRowCount');
+  let all=[];
+
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function fmt(v){
+    if(!v)return '—';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    return isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+  }
+  function badge(s){
+    const v=String(s||'Pending').toLowerCase();
+    const kind=v==='resolved'?'resolved':v==='in progress'?'progress':(v==='rejected'||v==='closed')?'danger':'pending';
+    return '<span class="admin-badge admin-badge--'+kind+'">'+esc(s||'Pending')+'</span>';
+  }
+
+  function draw(){
+    const q=String(search?search.value:'').trim().toLowerCase();
+    const want=filter?filter.value:'all';
+    const rows=all.filter(c=>{
+      if(want!=='all'&&String(c.status||'pending').toLowerCase()!==want)return false;
+      if(!q)return true;
+      return [c.complaint_code,c.ward,c.citizen_email,c.category,c.address]
+        .some(v=>String(v||'').toLowerCase().includes(q));
+    });
+    if(count)count.textContent=rows.length+' of '+all.length+' complaints';
+    if(!rows.length){
+      tbody.innerHTML='<tr><td class="empty-row" colspan="6">'+(all.length?'No complaint matches this filter.':'No complaints yet.')+'</td></tr>';
+      return;
+    }
+    tbody.innerHTML=rows.map(c=>'<tr>'
+      +'<td>'+esc(c.complaint_code)+'</td>'
+      +'<td class="sub">'+esc(c.citizen_email||'—')+'</td>'
+      +'<td class="sub">'+esc(c.ward||'—')+'</td>'
+      +'<td>'+esc(c.category||'—')+'</td>'
+      +'<td class="sub">'+fmt(c.created_at)+'</td>'
+      +'<td>'+badge(c.status)+'</td>'
+      +'</tr>').join('');
+  }
+
+  window.renderAdminTable=list=>{all=Array.isArray(list)?list:[];draw();};
+  if(search)search.addEventListener('input',draw);
+  if(filter)filter.addEventListener('change',draw);
+  if(reset)reset.addEventListener('click',()=>{
+    if(search)search.value='';
+    if(filter)filter.value='all';
+    draw();
+    // Reload so the table is never stale after a reset.
+    if(window.refreshOfficerAndAdmin)window.refreshOfficerAndAdmin();
+  });
+})();
+  </script>
+  <style>
+   /* Officer area and its two windows, in the dark design. */
+#officer
+{
+  color:var(--ds-text)
+}
+#officer .hero
+{
+  padding:20px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface);
+  margin-bottom:14px
+}
+#officer .hero h1
+{
+  color:var(--ds-text)
+}
+#officer .hero p
+{
+  color:var(--ds-muted)
+}
+#officer .hero .eyebrow,
+#officer .eyebrow
+{
+  color:var(--ds-primary)
+}
+#officer .stats
+{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin-bottom:14px
+}
+#officer .card.stat
+{
+  padding:14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface)
+}
+#officer .card.stat label
+{
+  color:var(--ds-muted);
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:.05em
+}
+#officer .card.stat strong
+{
+  display:block;
+  margin-top:6px;
+  color:var(--ds-text);
+  font-size:26px
+}
+#officer .card.stat .trend
+{
+  color:var(--ds-faint);
+  font-size:11px
+}
+#officer .card.section,
+#officer .officer-profile-card
+{
+  padding:16px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface);
+  color:var(--ds-text)
+}
+#officer .card.section h3,
+#officer .officer-profile-card h2
+{
+  color:var(--ds-text)
+}
+#officer .card.section p,
+#officer p.muted,
+#officer .muted
+{
+  color:var(--ds-muted)
+}
+#officer .officer-id-box span
+{
+  color:var(--ds-muted)
+}
+#officer .officer-id-box strong
+{
+  color:var(--ds-text)
+}
+#officer .avatar
+{
+  background:var(--ds-primary);
+  color:var(--ds-on-primary)
+}
+#officer .grid2
+{
+  display:grid;
+  gap:14px
+}
+#officer .quick button
+{
+  min-height:44px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  text-align:left
+}
+#officer .quick button:hover
+{
+  border-color:var(--ds-primary)
+}
+#officer .quick button b
+{
+  color:var(--ds-text)
+}
+#officer .quick button span
+{
+  color:var(--ds-muted)
+}
+#officer input,
+#officer select,
+#officer textarea,
+.officer-tool-card input,
+.officer-tool-card textarea
+{
+  background:var(--ds-raised);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  color:var(--ds-text);
+  min-height:44px;
+  padding:10px 12px
+}
+#officer input::placeholder,
+#officer textarea::placeholder,
+.officer-tool-card input::placeholder,
+.officer-tool-card textarea::placeholder
+{
+  color:var(--ds-faint)
+}
+#officer .table th,
+#officer .table td
+{
+  border-color:var(--ds-border);
+  color:var(--ds-text)
+}
+#officer .table th
+{
+  background:var(--ds-raised);
+  color:var(--ds-muted)
+}
+/* Officer complaint rows: one card per complaint. */
+#officerComplaintList .officer-complaint-row
+{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px;
+  margin-bottom:8px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+#officerComplaintList .officer-complaint-row .cicon
+{
+  display:grid;
+  place-items:center;
+  width:40px;
+  height:40px;
+  flex:none;
+  border-radius:10px;
+  background:var(--ds-primary-soft)
+}
+#officerComplaintList .officer-complaint-row main
+{
+  flex:1;
+  min-width:0
+}
+#officerComplaintList .officer-complaint-row main b
+{
+  display:block;
+  color:var(--ds-text);
+  font-size:13px
+}
+#officerComplaintList .officer-complaint-row main span
+{
+  display:block;
+  color:var(--ds-muted);
+  font-size:11px;
+  line-height:1.5;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+#officerComplaintList .officer-evidence-count
+{
+  color:var(--ds-faint)!important
+}
+#officerComplaintList .status,
+#officer .status
+{
+  padding:4px 10px;
+  border-radius:99px;
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  font-size:10px;
+  font-weight:700;
+  white-space:nowrap
+}
+#officerComplaintList .status.pending
+{
+  color:var(--ds-warn)
+}
+#officerComplaintList .status.progress
+{
+  color:var(--ds-info)
+}
+#officerComplaintList .status.resolved
+{
+  color:var(--ds-success)
+}
+#officerComplaintList .officer-open-complaint
+{
+  flex:none;
+  min-height:44px;
+  padding:8px 14px;
+  border:0;
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-primary);
+  color:var(--ds-on-primary);
+  font-weight:800;
+  cursor:pointer
+}
+#officer .complaint-empty
+{
+  color:var(--ds-muted)
+}
+/* Persistent field operations and worker panels. */
+#officer .worker-live-map,
+#officer .worker-live-row,
+#officer .worker-row,
+#officer .officer-tool-card,
+#officer .worker-count
+{
+  border-color:var(--ds-border)!important;
+  background:var(--ds-raised)!important;
+  color:var(--ds-text)
+}
+#officer .worker-live-map
+{
+  background:var(--ds-bg)!important
+}
+#officer .worker-map-road
+{
+  background:var(--ds-border)!important
+}
+#officer .worker-live-row small,
+#officer .worker-row span,
+#officer .worker-row small,
+#officer .worker-info span
+{
+  color:var(--ds-muted)
+}
+#officer .worker-card-head h3,
+#officer .worker-info b
+{
+  color:var(--ds-text)
+}
+#officer .officer-action
+{
+  background:var(--ds-primary);
+  color:var(--ds-on-primary)
+}
+#officer .officer-action.secondary
+{
+  background:var(--ds-raised);
+  border:1px solid var(--ds-border);
+  color:var(--ds-text)
+}
+#officer .officer-result
+{
+  background:var(--ds-bg);
+  border:1px solid var(--ds-border);
+  color:var(--ds-text)
+}
+#officer .officer-result b,
+#officer .reply-history b
+{
+  color:var(--ds-text)
+}
+#officer .reply-item
+{
+  border-color:var(--ds-border)
+}
+#officer .reply-item small
+{
+  color:var(--ds-faint)
+}
+/* Officer login card: same fields as the citizen login. */
+#officerLoginModal
+{
+  background:rgba(4,8,16,.72)
+}
+#officerLoginModal .modal-card
+{
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  color:var(--ds-text);
+  box-shadow:var(--ds-shadow)
+}
+#officerLoginModal h2
+{
+  color:var(--ds-text)
+}
+#officerLoginModal .eyebrow
+{
+  color:var(--ds-primary)
+}
+#officerLoginModal .close
+{
+  width:44px;
+  height:44px;
+  flex:none;
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:20px
+}
+#officerLoginModal p
+{
+  color:var(--ds-muted)!important
+}
+#officerLoginModal .field label
+{
+  color:var(--ds-muted)
+}
+#officerLoginModal .field input
+{
+  min-height:46px;
+  background:var(--ds-raised);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  color:var(--ds-text)
+}
+#officerLoginModal .field input::placeholder
+{
+  color:var(--ds-faint)
+}
+#officerLoginModal .field input:focus
+{
+  outline:2px solid var(--ds-primary);
+  outline-offset:1px;
+  border-color:var(--ds-primary)
+}
+#officerLoginModal .field-error,
+#officerLoginModal .error
+{
+  color:var(--ds-danger)
+}
+#officerLoginModal .primary
+{
+  min-height:46px;
+  background:var(--ds-primary);
+  color:var(--ds-on-primary);
+  font-weight:800
+}
+/* Officer complaint window. */
+#officerComplaintModal
+{
+  background:rgba(4,8,16,.72)
+}
+#officerComplaintModal .modal-card
+{
+  max-height:calc(100dvh - 36px);
+  overflow-y:auto;
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  color:var(--ds-text);
+  box-shadow:var(--ds-shadow)
+}
+#officerComplaintModal .modal-head
+{
+  align-items:flex-start;
+  gap:12px
+}
+#officerComplaintModal h2
+{
+  color:var(--ds-text);
+  font-size:20px;
+  overflow-wrap:anywhere
+}
+#officerComplaintModal .eyebrow
+{
+  color:var(--ds-primary)
+}
+#officerComplaintModal .close
+{
+  width:44px;
+  height:44px;
+  flex:none;
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:20px
+}
+#officerComplaintModal .track-row
+{
+  border-color:var(--ds-border)
+}
+#officerComplaintModal .track-row span
+{
+  color:var(--ds-muted)
+}
+#officerComplaintModal .track-row b
+{
+  color:var(--ds-text)
+}
+#officerComplaintModal .step
+{
+  border-color:var(--ds-border)
+}
+#officerComplaintModal .step b
+{
+  color:var(--ds-text)
+}
+#officerComplaintModal .step span
+{
+  color:var(--ds-muted)
+}
+.oc-citizen
+{
+  margin:12px 0;
+  padding:12px 14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  display:grid;
+  gap:4px
+}
+.oc-citizen b
+{
+  color:var(--ds-text);
+  font-size:13px
+}
+.oc-citizen span
+{
+  color:var(--ds-muted);
+  font-size:12px;
+  word-break:break-word
+}
+.oc-evidence .track-evidence b
+{
+  color:var(--ds-muted);
+  font-size:11px
+}
+.oc-evidence .evidence-grid
+{
+  display:flex;
+  gap:8px;
+  overflow-x:auto;
+  padding-bottom:4px
+}
+.oc-evidence .evidence-grid a
+{
+  flex:none
+}
+.oc-evidence .evidence-grid img
+{
+  width:88px;
+  height:88px;
+  object-fit:cover;
+  border-radius:var(--ds-radius-sm);
+  border:1px solid var(--ds-border)
+}
+.oc-evidence .evidence-file
+{
+  color:var(--ds-primary);
+  font-size:12px
+}
+.oc-status,
+.oc-field
+{
+  display:grid;
+  gap:6px;
+  margin-top:12px
+}
+.oc-status label,
+.oc-field label
+{
+  color:var(--ds-muted);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.05em;
+  text-transform:uppercase
+}
+.oc-status select,
+.oc-field textarea
+{
+  width:100%;
+  min-height:46px;
+  padding:11px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font:inherit;
+  font-size:13px
+}
+.oc-field textarea
+{
+  min-height:92px;
+  resize:vertical
+}
+.oc-status select:focus,
+.oc-field textarea:focus
+{
+  outline:2px solid var(--ds-primary);
+  outline-offset:1px;
+  border-color:var(--ds-primary)
+}
+.oc-actions
+{
+  display:grid;
+  gap:8px;
+  margin-top:14px
+}
+.oc-actions .ds-btn
+{
+  min-height:48px
+}
+/* Track shows the officer reply in the same dark card. */
+.ds-track-reply
+{
+  margin-top:12px;
+  padding:12px 14px;
+  border:1px solid var(--ds-border);
+  border-left:3px solid var(--ds-primary);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.ds-track-reply b
+{
+  display:block;
+  color:var(--ds-primary);
+  font-size:11px;
+  letter-spacing:.05em;
+  text-transform:uppercase
+}
+.ds-track-reply p
+{
+  margin:5px 0 0;
+  color:var(--ds-text);
+  font-size:13px;
+  line-height:1.55
+}
+@media(min-width:701px)
+{
+  #officer .stats
+  {
+    grid-template-columns:repeat(4,1fr)
+  }
+  #officer .grid2
+  {
+    grid-template-columns:1fr 1fr
+  }
+  .oc-actions
+  {
+    grid-template-columns:1fr 1fr
+  }
+}
+  </style>
+  <!-- JavaScript 23 — Officer detail: citizen block, reply and photo viewer -->
+  <script>
+   (function(){
+  'use strict';
+  const modal=document.getElementById('officerComplaintModal');
+  if(!modal)return;
+  const citizen=document.getElementById('ocCitizen');
+  const reply=document.getElementById('ocReply');
+  const replyBtn=document.getElementById('ocReplyBtn');
+
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function fmt(v){
+    if(!v)return 'date not recorded';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    return isNaN(d.getTime())?'date not recorded':d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
+  }
+  function current(){
+    const code=document.getElementById('ocTitle').textContent.trim();
+    return (window.__officerComplaints||[]).find(c=>c.complaint_code===code)||null;
+  }
+
+  // The row only carries a code, so read the full complaint for the citizen block.
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('.officer-open-complaint');
+    if(!btn)return;
+    const row=btn.closest('.complaint');
+    const code=row?row.dataset.code:'';
+    const c=(window.__officerComplaints||[]).find(x=>x.complaint_code===code);
+    if(!c||!citizen)return;
+    citizen.innerHTML='<b>'+esc(c.citizen_email||'Citizen email not given')+'</b>'
+      +'<span>'+esc(c.address||'Address not given')+' · '+esc(c.ward||'Ward not given')+'</span>'
+      +'<span>Submitted '+esc(fmt(c.created_at))+'</span>';
+    if(reply)reply.value=c.officer_response||'';
+  });
+
+  // A reply keeps the current status and adds the officer response.
+  if(replyBtn)replyBtn.addEventListener('click',async()=>{
+    const c=current();
+    if(!c)return;
+    const text=String(reply?reply.value:'').trim();
+    if(!text){if(typeof toast==='function')toast('Write a reply first.');reply&&reply.focus();return;}
+    const status=document.getElementById('ocStatus').value;
+    const officerName=(typeof verifiedOfficerName!=='undefined'&&verifiedOfficerName)?verifiedOfficerName:'Officer';
+    const officerId=(typeof verifiedOfficerId!=='undefined'&&verifiedOfficerId)?verifiedOfficerId:null;
+    const label=replyBtn.textContent;
+    replyBtn.disabled=true;replyBtn.textContent='Sending…';
+    try{
+      const data=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(c.complaint_code)+'/status',{
+        method:'PATCH',
+        body:{status,officerResponse:text,officerName,officerId}
+      });
+      if(window.showOfficerDetail)window.showOfficerDetail(data.complaint);
+      if(reply)reply.value='';
+      await window.refreshOfficerAndAdmin();
+      if(typeof toast==='function')toast('Reply sent to the citizen.');
+    }catch(err){
+      if(typeof toast==='function')toast(err.message);else alert(err.message);
+    }finally{
+      replyBtn.disabled=false;replyBtn.textContent=label;
+    }
+  });
+
+  // Thumbnails in the officer window open the one large photo view.
+  document.addEventListener('click',e=>{
+    const img=e.target.closest('#ocEvidence .evidence-grid img');
+    if(!img)return;
+    e.preventDefault();
+    const box=document.getElementById('dsLightbox');
+    const big=document.getElementById('dsLightboxImg');
+    if(!box||!big)return;
+    big.src=img.src;
+    big.alt=img.alt||'Complaint photo';
+    box.hidden=false;
+    const close=box.querySelector('.ds-lightbox-close');
+    if(close)close.focus({preventScroll:true});
+  });
+})();
+  </script>
+  <style>
+   /* The officer login shows as a card in the middle of the screen. */
+#officerLoginModal
+{
+  align-items:center
+}
+#officerLoginModal .modal-card
+{
+  width:min(440px,100%)
+}
+#officerIdError
+{
+  margin-top:10px;
+  padding:10px 12px;
+  border:1px solid rgba(248,113,113,.4);
+  border-radius:var(--ds-radius-sm);
+  background:rgba(248,113,113,.12);
+  color:var(--ds-danger);
+  font-size:12px
+}
+  </style>
