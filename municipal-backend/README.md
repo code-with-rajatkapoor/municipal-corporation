@@ -41,3 +41,10 @@ Store the returned JWT in the frontend session and send:
 For complaint creation, send `multipart/form-data` with `category`, `description`, `priority`, `ward`, `location_text`, optional `latitude`/`longitude`, and one or more `evidence` files.
 
 Do not put `JWT_SECRET`, database credentials, service-role keys, or other private secrets in browser JavaScript.
+
+## Validation rules
+- Register: name 2-60 letters and spaces; email valid (lowercased, trimmed); password at least 8 chars with one letter and one number; phone optional, exactly 10 digits.
+- Login: email and password required.
+- Complaint: description 10-2000 chars; category and ward from the form lists; address required, at most 200 chars.
+- Pickup: address required, at most 200 chars; waste type required; scheduled date a real date, not in the past.
+- Uploads: at most 5 files, 5 MB each (configurable by env).

@@ -159,16 +159,30 @@ function publicComplaint(row) {
 }
 
 async function createComplaint({ description, category, ward, address, citizenEmail, evidenceUrl, evidenceUrls }) {
-  const complaintCode = `MCC-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
   const urls = Array.isArray(evidenceUrls) ? evidenceUrls.filter(Boolean) : (evidenceUrl ? [evidenceUrl] : []);
-  const stmt = db.prepare(`
-    INSERT INTO complaints (complaint_code, description, category, ward, address, citizen_email, evidence_url, evidence_urls)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const info = stmt.run(complaintCode, description, category, ward || null, address || null, citizenEmail || null, urls[0] || null, urls.length ? JSON.stringify(urls) : null);
-
-  addStatusHistory(info.lastInsertRowid, 'Pending', 'System');
-  return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ?').get(info.lastInsertRowid));
+  const year = new Date().getFullYear();
+  // The six random digits can collide with an existing code. Retry a few times.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const complaintCode = `MCC-${year}-${Math.floor(100000 + Math.random() * 900000)}`;
+    try {
+      const stmt = db.prepare(`
+        INSERT INTO complaints (complaint_code, description, category, ward, address, citizen_email, evidence_url, evidence_urls)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const info = stmt.run(complaintCode, description, category, ward || null, address || null, citizenEmail || null, urls[0] || null, urls.length ? JSON.stringify(urls) : null);
+      addStatusHistory(info.lastInsertRowid, 'Pending', 'System');
+      return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ?').get(info.lastInsertRowid));
+    } catch (err) {
+      if (!/UNIQUE constraint failed/i.test(err.message || '') || attempt === 4) {
+        if (/UNIQUE constraint failed/i.test(err.message || '')) {
+          const e = new Error('Could not create a unique complaint code. Please try again.');
+          e.statusCode = 409;
+          throw e;
+        }
+        throw err;
+      }
+    }
+  }
 }
 
 async function getComplaints({ email, role, status, ward } = {}) {

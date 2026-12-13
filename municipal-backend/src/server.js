@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const rateLimit = require('express-rate-limit');
+const { z } = require('zod');
 require('dotenv').config();
 
 // Import database instance & helper methods from db.js
@@ -12,8 +13,8 @@ const db = require('./db');
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// Upload size limit in MB (default 20).
-const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB) > 0 ? Number(process.env.MAX_UPLOAD_MB) : 20;
+// Upload size limit in MB (default 5).
+const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB) > 0 ? Number(process.env.MAX_UPLOAD_MB) : 5;
 
 // Allowed browser origins from CORS_ORIGIN (comma-separated). Empty means any origin.
 const CORS_ORIGINS = (process.env.CORS_ORIGIN || '')
@@ -76,8 +77,72 @@ const upload = multer({
   fileFilter: fileFilter
 });
 
-// Max number of evidence files on one complaint.
-const MAX_EVIDENCE_FILES = 10;
+// Max number of evidence files on one complaint (default 5).
+const MAX_EVIDENCE_FILES = Number(process.env.MAX_EVIDENCE_FILES) > 0 ? Number(process.env.MAX_EVIDENCE_FILES) : 5;
+
+// Categories and wards come from the form in index.html. Kept in one place here.
+const COMPLAINT_CATEGORIES = [
+  'Garbage / Sanitation', 'Street Light', 'Road Damage',
+  'Water Supply / Leakage', 'Drainage / Sewage', 'Public Toilet',
+  'Stray Animals', 'Illegal Dumping'
+];
+const COMPLAINT_WARDS = [
+  'Ward 12 — Civil Lines', 'Ward 8 — Swaroop Nagar',
+  'Ward 4 — Kidwai Nagar', 'Ward 17 — Kalyanpur'
+];
+
+// Run a zod schema on req.body. On failure, answer 400 with a fields map.
+function validate(schema) {
+  return (req, res, next) => {
+    const result = schema.safeParse(req.body || {});
+    if (result.success) {
+      req.body = result.data;
+      return next();
+    }
+    const fields = {};
+    for (const issue of result.error.issues) {
+      const key = issue.path.length ? issue.path.join('.') : '_';
+      if (!fields[key]) fields[key] = issue.message;
+    }
+    return res.status(400).json({ ok: false, error: 'Please check the highlighted fields.', fields });
+  };
+}
+
+// --- Validation schemas ---
+const registerSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be 2 to 60 letters and spaces.').max(60, 'Name must be 2 to 60 letters and spaces.')
+    .regex(/^[A-Za-z ]+$/, 'Name must be 2 to 60 letters and spaces.'),
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
+  password: z.string().min(8, 'Use at least 8 characters.')
+    .regex(/[A-Za-z]/, 'Use at least one letter.')
+    .regex(/[0-9]/, 'Use at least one number.'),
+  phone: z.string().trim().optional().refine((v) => !v || /^\d{10}$/.test(v), 'Phone must be exactly 10 digits.')
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().min(1, 'Enter a valid email address.').email('Enter a valid email address.'),
+  password: z.string().min(1, 'Password is required.')
+});
+
+const complaintSchema = z.object({
+  description: z.string().trim().min(10, 'Description must be 10 to 2000 characters.').max(2000, 'Description must be 10 to 2000 characters.'),
+  category: z.enum(COMPLAINT_CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category.' }) }),
+  ward: z.enum(COMPLAINT_WARDS, { errorMap: () => ({ message: 'Choose a valid ward.' }) }),
+  address: z.string().trim().min(1, 'Address is required.').max(200, 'Address must be at most 200 characters.')
+});
+
+const pickupSchema = z.object({
+  address: z.string().trim().min(1, 'Address is required.').max(200, 'Address must be at most 200 characters.'),
+  wasteType: z.string().trim().min(1, 'Waste type is required.').max(200, 'Waste type is too long.'),
+  scheduledDate: z.string().trim().refine((v) => {
+    const day = String(v).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+    const d = new Date(day + 'T00:00:00');
+    if (isNaN(d.getTime())) return false;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return d >= today;
+  }, 'Enter a valid date that is not in the past.')
+});
 
 // Remove saved files, for example when the request is rejected.
 async function removeFiles(files) {
@@ -129,7 +194,7 @@ app.get('/api/health', (req, res) => {
 });
 
 // --- Authentication Routes ---
-app.post('/api/auth/register', async (req, res, next) => {
+app.post('/api/auth/register', validate(registerSchema), async (req, res, next) => {
   try {
     const { name, email, password, phone } = req.body;
     if (!email || !password || !name) {
@@ -146,7 +211,7 @@ app.post('/api/auth/register', async (req, res, next) => {
   }
 });
 
-app.post('/api/auth/login', async (req, res, next) => {
+app.post('/api/auth/login', validate(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -174,7 +239,7 @@ app.get('/api/me', requireAuth, (req, res, next) => {
 });
 
 // --- Complaints Routes ---
-app.post('/api/complaints', requireAuth, upload.array('evidence', MAX_EVIDENCE_FILES), async (req, res, next) => {
+app.post('/api/complaints', requireAuth, upload.array('evidence', MAX_EVIDENCE_FILES), validate(complaintSchema), async (req, res, next) => {
   try {
     const { description, category, ward, address } = req.body;
 
@@ -245,7 +310,7 @@ app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'adm
 });
 
 // --- Pickups Routes ---
-app.post('/api/pickups', requireAuth, async (req, res, next) => {
+app.post('/api/pickups', requireAuth, validate(pickupSchema), async (req, res, next) => {
   try {
     const { address, wasteType, scheduledDate } = req.body;
     const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail: req.user.email });
