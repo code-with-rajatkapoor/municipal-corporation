@@ -1,12 +1,19 @@
 const Database = require('better-sqlite3');
 const path = require('path');
+const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
 
+// Database file comes from DATABASE_FILE. Relative paths are resolved from the backend folder.
+const databaseFile = process.env.DATABASE_FILE || './data/municipal.db';
+const dbPath = path.resolve(__dirname, '..', databaseFile);
+
+// SQLite cannot create a missing folder, so create it first.
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
 // Initialize SQLite database
-const dbPath = path.join(__dirname, '../data/database.sqlite');
 const db = new Database(dbPath);
 
 // Enable Foreign Keys
@@ -34,6 +41,7 @@ db.exec(`
     citizen_email TEXT,
     status TEXT DEFAULT 'Pending',
     evidence_url TEXT,
+    evidence_urls TEXT,
     officer_response TEXT,
     officer_id TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -49,6 +57,12 @@ db.exec(`
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 `);
+
+// Older database files do not have the evidence_urls column yet.
+const complaintColumns = db.prepare('PRAGMA table_info(complaints)').all().map((column) => column.name);
+if (!complaintColumns.includes('evidence_urls')) {
+  db.exec('ALTER TABLE complaints ADD COLUMN evidence_urls TEXT');
+}
 
 // --- Authentication Helper Functions ---
 async function registerUser({ name, email, password, phone }) {
@@ -85,25 +99,44 @@ function verifyToken(token) {
 }
 
 // --- Complaint Helper Functions ---
-async function createComplaint({ description, category, ward, address, citizenEmail, evidenceUrl }) {
+// A complaint stores all evidence paths as a JSON list. The first path also goes
+// into evidence_url so older code still finds one file.
+function publicComplaint(row) {
+  if (!row) return row;
+  let urls = [];
+  if (row.evidence_urls) {
+    try {
+      const parsed = JSON.parse(row.evidence_urls);
+      if (Array.isArray(parsed)) urls = parsed.filter(Boolean);
+    } catch (err) {
+      urls = [];
+    }
+  }
+  if (!urls.length && row.evidence_url) urls = [row.evidence_url];
+  const { evidence_urls, ...rest } = row;
+  return { ...rest, evidence_url: urls[0] || null, evidence_urls: urls };
+}
+
+async function createComplaint({ description, category, ward, address, citizenEmail, evidenceUrl, evidenceUrls }) {
   const complaintCode = `MCC-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+  const urls = Array.isArray(evidenceUrls) ? evidenceUrls.filter(Boolean) : (evidenceUrl ? [evidenceUrl] : []);
   const stmt = db.prepare(`
-    INSERT INTO complaints (complaint_code, description, category, ward, address, citizen_email, evidence_url)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO complaints (complaint_code, description, category, ward, address, citizen_email, evidence_url, evidence_urls)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  const info = stmt.run(complaintCode, description, category, ward || null, address || null, citizenEmail || null, evidenceUrl || null);
-  
-  return db.prepare('SELECT * FROM complaints WHERE id = ?').get(info.lastInsertRowid);
+  const info = stmt.run(complaintCode, description, category, ward || null, address || null, citizenEmail || null, urls[0] || null, urls.length ? JSON.stringify(urls) : null);
+
+  return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ?').get(info.lastInsertRowid));
 }
 
 async function getComplaints({ email, role } = {}) {
   if (role === 'officer' || role === 'admin') {
-    return db.prepare('SELECT * FROM complaints ORDER BY created_at DESC').all();
+    return db.prepare('SELECT * FROM complaints ORDER BY created_at DESC').all().map(publicComplaint);
   }
   if (email) {
-    return db.prepare('SELECT * FROM complaints WHERE citizen_email = ? ORDER BY created_at DESC').all(email);
+    return db.prepare('SELECT * FROM complaints WHERE citizen_email = ? ORDER BY created_at DESC').all(email).map(publicComplaint);
   }
-  return db.prepare('SELECT * FROM complaints ORDER BY created_at DESC').all();
+  return db.prepare('SELECT * FROM complaints ORDER BY created_at DESC').all().map(publicComplaint);
 }
 
 async function updateComplaintStatus({ id, status, officerResponse, officerId }) {
@@ -115,7 +148,7 @@ async function updateComplaintStatus({ id, status, officerResponse, officerId })
     WHERE id = ? OR complaint_code = ?
   `);
   stmt.run(status || null, officerResponse || null, officerId || null, id, id);
-  return db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(id, id);
+  return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(id, id));
 }
 
 // --- Pickup Helper Functions ---
@@ -148,6 +181,7 @@ async function getAdminStats() {
 // Export database instance and helper functions required by server.js
 module.exports = {
   db,
+  dbPath,
   registerUser,
   loginUser,
   verifyToken,

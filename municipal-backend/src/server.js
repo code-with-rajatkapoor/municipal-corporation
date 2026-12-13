@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const rateLimit = require('express-rate-limit');
@@ -11,10 +12,19 @@ const db = require('./db');
 const app = express();
 const PORT = process.env.PORT || 4000;
 
+// Upload size limit in MB (default 20).
+const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB) > 0 ? Number(process.env.MAX_UPLOAD_MB) : 20;
+
+// Allowed browser origins from CORS_ORIGIN (comma-separated). Empty means any origin.
+const CORS_ORIGINS = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 // ==========================================
 // 1. GLOBAL MIDDLEWARE
 // ==========================================
-app.use(cors());
+app.use(cors(CORS_ORIGINS.length ? { origin: CORS_ORIGINS } : {}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -66,9 +76,18 @@ const fileFilter = (req, file, cb) => {
 
 const upload = multer({
   storage: storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB limit
+  limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024 },
   fileFilter: fileFilter
 });
+
+// Max number of evidence files on one complaint.
+const MAX_EVIDENCE_FILES = 10;
+
+// Remove saved files, for example when the request is rejected.
+async function removeFiles(files) {
+  if (!files || !files.length) return;
+  await Promise.all(files.map((file) => fs.promises.unlink(file.path).catch(() => {})));
+}
 
 // ==========================================
 // 4. API ROUTES
@@ -94,6 +113,9 @@ app.post('/api/auth/register', async (req, res, next) => {
     const result = await db.registerUser({ name, email, password, phone });
     res.status(201).json({ ok: true, ...result });
   } catch (err) {
+    if (/UNIQUE constraint failed: users\.email/i.test(err.message)) {
+      return res.status(409).json({ ok: false, error: 'This email is already registered. Please login.' });
+    }
     next(err);
   }
 });
@@ -108,6 +130,9 @@ app.post('/api/auth/login', async (req, res, next) => {
     const result = await db.loginUser({ email, password });
     res.status(200).json({ ok: true, ...result });
   } catch (err) {
+    if (/Invalid email or password/i.test(err.message)) {
+      return res.status(401).json({ ok: false, error: 'Invalid email or password.' });
+    }
     next(err);
   }
 });
@@ -128,22 +153,24 @@ app.get('/api/me', (req, res, next) => {
 });
 
 // --- Complaints Routes ---
-app.post('/api/complaints', upload.single('evidence'), async (req, res, next) => {
+app.post('/api/complaints', upload.array('evidence', MAX_EVIDENCE_FILES), async (req, res, next) => {
   try {
     const { description, category, ward, address, citizenEmail } = req.body;
-    
+
     if (!description || !category) {
+      await removeFiles(req.files);
       return res.status(400).json({ ok: false, error: 'Description and category are required.' });
     }
 
-    const fileUrl = req.file ? `/uploads/${req.file.filename}` : null;
+    // Keep every file, in the order the citizen sent them.
+    const evidenceUrls = (req.files || []).map((file) => `/uploads/${file.filename}`);
     const complaint = await db.createComplaint({
       description,
       category,
       ward,
       address,
       citizenEmail,
-      evidenceUrl: fileUrl
+      evidenceUrls
     });
 
     res.status(201).json({ ok: true, complaint });
@@ -215,11 +242,30 @@ app.use((req, res) => {
 });
 
 // Centralized Express Error Handler
-app.use((err, req, res, next) => {
+app.use(async (err, req, res, next) => {
   console.error('API Error:', err.message || err);
 
+  // A rejected upload must not leave files on disk.
+  await removeFiles(req.files);
+
   if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({
+        ok: false,
+        error: `Each evidence file must be ${MAX_UPLOAD_MB} MB or smaller. Please remove the big file and try again.`
+      });
+    }
+    if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+      return res.status(400).json({
+        ok: false,
+        error: `Use the "evidence" field and send at most ${MAX_EVIDENCE_FILES} files.`
+      });
+    }
     return res.status(400).json({ ok: false, error: `File upload error: ${err.message}` });
+  }
+
+  if (/Invalid file type/i.test(err.message || '')) {
+    return res.status(400).json({ ok: false, error: err.message });
   }
 
   const statusCode = err.statusCode || err.status || 500;
@@ -234,4 +280,7 @@ app.use((err, req, res, next) => {
 // ==========================================
 app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`   Database: ${db.dbPath}`);
+  console.log(`   Max upload: ${MAX_UPLOAD_MB} MB`);
+  console.log(`   CORS origins: ${CORS_ORIGINS.length ? CORS_ORIGINS.join(', ') : 'any'}`);
 });

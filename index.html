@@ -1240,6 +1240,37 @@ body.hindi-mode
     </main>
    </div>
   </div>
+  <!-- JavaScript 00 — API client -->
+  <script>
+   'use strict';
+// The Express API runs on port 4000. When the page is served by another local server,
+// the browser calls port 4000. Behind a proxy, the API stays on the same origin.
+const LOCAL_HOST=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const API_BASE=(location.port==='4000'||!LOCAL_HOST)?'':'http://localhost:4000';
+const AUTH_TOKEN_KEY='municipalAuthToken';
+const AUTH_USER_KEY='municipalAuthUser';
+window.municipalApi={
+  token(){return localStorage.getItem(AUTH_TOKEN_KEY)||''},
+  user(){try{return JSON.parse(localStorage.getItem(AUTH_USER_KEY)||'null')}catch(e){return null}},
+  setSession(user,token){localStorage.setItem(AUTH_USER_KEY,JSON.stringify(user||null));localStorage.setItem(AUTH_TOKEN_KEY,token||'')},
+  clearSession(){localStorage.removeItem(AUTH_USER_KEY);localStorage.removeItem(AUTH_TOKEN_KEY)},
+  async request(path,options){
+    const opt=options||{};
+    const headers={};
+    if(this.token())headers.Authorization='Bearer '+this.token();
+    let body;
+    if(opt.formData){body=opt.formData;}
+    else if(opt.body!==undefined){headers['Content-Type']='application/json';body=JSON.stringify(opt.body);}
+    let res;
+    try{res=await fetch(API_BASE+path,{method:opt.method||'GET',headers,body});}
+    catch(e){throw new Error('Cannot reach the server at '+(API_BASE||location.origin)+'. Start the backend and try again.');}
+    let data={};
+    try{data=await res.json();}catch(e){}
+    if(!res.ok||data.ok===false){throw new Error(data.error||('Request failed ('+res.status+')'));}
+    return data;
+  }
+};
+  </script>
   <!-- JavaScript 01 — Registration, login switching and password helpers -->
   <script>
    'use strict';
@@ -1287,7 +1318,7 @@ passwordInput.addEventListener('input',updateStrength);
 function focusFirstError(form){const el=form.querySelector('.invalid');if(el)el.focus()}
 
 const registrationForm=document.getElementById('registrationForm');
-registrationForm.addEventListener('submit',function(event){
+registrationForm.addEventListener('submit',async function(event){
   event.preventDefault();clearErrors(this);
   const first=document.getElementById('first-name').value.trim(),last=document.getElementById('last-name').value.trim(),email=document.getElementById('email').value.trim().toLowerCase(),password=passwordInput.value,mobile=document.getElementById('mobile').value.trim(),type=idSelect.value,idNumber=idInput.value.trim();
   let ok=true;
@@ -1299,21 +1330,46 @@ registrationForm.addEventListener('submit',function(event){
   if(!type){setError('id-proof','Select an ID proof type.');ok=false}
   else if(!validId(type,idNumber)){setError('id-number',type==='aadhar'?'Aadhar must contain 12 digits.':type==='pan'?'PAN must look like ABCDE1234F.':'Enter a valid driving licence number.');ok=false}
   if(!ok){focusFirstError(this);return}
-  account={email,password,first,last};
-  document.getElementById('login-email').value=email;
-  document.getElementById('login-password').value='';
-  successMessage.style.display='block';showLoginCard();successMessage.style.display='block';
-  setTimeout(()=>document.getElementById('login-password').focus(),120);
+  const btn=this.querySelector('.submit-btn')||document.getElementById('registerSubmit');
+  if(btn)btn.disabled=true;
+  try{
+    const data=await municipalApi.request('/api/auth/register',{method:'POST',body:{name:(first+' '+last).trim(),email,password,phone:mobile}});
+    account={email,password,first,last,user:data.user};
+    municipalApi.setSession({...data.user,first,last,mobile},data.token);
+    document.getElementById('login-email').value=email;
+    document.getElementById('login-password').value='';
+    successMessage.style.display='block';showLoginCard();successMessage.style.display='block';
+    setTimeout(()=>document.getElementById('login-password').focus(),120);
+  }catch(err){
+    const msg=/UNIQUE|already/i.test(err.message)?'This email is already registered. Please login.':err.message;
+    if(/email/i.test(msg))setError('email',msg);
+    else if(typeof toast==='function')toast(msg);
+    else setError('email',msg);
+  }finally{
+    if(btn)btn.disabled=false;
+  }
 });
 
-document.getElementById('loginForm').addEventListener('submit',function(event){
+document.getElementById('loginForm').addEventListener('submit',async function(event){
   event.preventDefault();clearErrors(this);loginError.style.display='none';loginError.style.background='';loginError.style.color='';
   const email=document.getElementById('login-email').value.trim().toLowerCase(),password=document.getElementById('login-password').value;
   let ok=true;if(!email){setError('login-email','Email is required.');ok=false}else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setError('login-email','Enter a valid email address.');ok=false}
   if(!password){setError('login-password','Password is required.');ok=false}if(!ok){focusFirstError(this);return}
-  if(!account){loginError.textContent='No registered account found. Please create an account first.';loginError.style.display='block';return}
-  if(email!==account.email||password!==account.password){loginError.textContent='Invalid email or password.';loginError.style.display='block';return}
-  loginError.textContent=`Welcome back, ${account.first}! Login successful.`;loginError.style.display='block';loginError.style.background='rgba(53,211,155,.13)';loginError.style.borderColor='rgba(53,211,155,.38)';loginError.style.color='#9ef4d1';
+  const btn=this.querySelector('.submit-btn');
+  if(btn)btn.disabled=true;
+  try{
+    const data=await municipalApi.request('/api/auth/login',{method:'POST',body:{email,password}});
+    const parts=String(data.user.name||'').trim().split(/\s+/);
+    const first=parts[0]||'Citizen',last=parts.slice(1).join(' ');
+    account={email,password,first,last,user:data.user};
+    municipalApi.setSession({...data.user,first,last},data.token);
+    loginError.textContent=`Welcome back, ${first}! Login successful.`;loginError.style.display='block';loginError.style.background='rgba(53,211,155,.13)';loginError.style.borderColor='rgba(53,211,155,.38)';loginError.style.color='#9ef4d1';
+    launchApp('user');
+  }catch(err){
+    loginError.textContent=err.message;loginError.style.display='block';
+  }finally{
+    if(btn)btn.disabled=false;
+  }
 });
 
 document.querySelectorAll('.submit-btn').forEach(btn=>btn.addEventListener('click',e=>{const r=document.createElement('span'),rect=btn.getBoundingClientRect(),size=Math.max(rect.width,rect.height);r.className='ripple';r.style.width=r.style.height=size+'px';r.style.left=(e.clientX-rect.left-size/2)+'px';r.style.top=(e.clientY-rect.top-size/2)+'px';btn.appendChild(r);r.addEventListener('animationend',()=>r.remove())}));
@@ -2387,53 +2443,11 @@ body:not(.officer-mode) #officerSectionBtn
        <h3>
         Recent complaints
        </h3>
-       <div class="complaint">
-        <div class="cicon">
-         🗑️
-        </div>
-        <main>
-         <b>
-          MCC-2026-001245
-         </b>
-         <span>
-          Garbage accumulation • Ward 12 • 2 days ago
-         </span>
-        </main>
-        <span class="status progress">
-         In Progress
-        </span>
-       </div>
-       <div class="complaint">
-        <div class="cicon">
-         💡
-        </div>
-        <main>
-         <b>
-          MCC-2026-001219
-         </b>
-         <span>
-          Street light not working • Ward 8 • 5 days ago
-         </span>
-        </main>
-        <span class="status pending">
-         Pending
-        </span>
-       </div>
-       <div class="complaint">
-        <div class="cicon">
-         🚰
-        </div>
-        <main>
-         <b>
-          MCC-2026-001180
-         </b>
-         <span>
-          Water leakage • Ward 4 • 12 days ago
-         </span>
-        </main>
-        <span class="status resolved">
-         Resolved
-        </span>
+       <!-- Filled from GET /api/complaints by JavaScript 03b. -->
+       <div id="recentComplaints">
+        <p class="complaint-empty">
+         Loading your complaints…
+        </p>
        </div>
        <button class="primary" data-page="complaints" style="margin-top:12px;background:#edf6fc;color:#0b67b2;box-shadow:none">
         View all complaints →
@@ -2548,68 +2562,11 @@ body:not(.officer-mode) #officerSectionBtn
       </button>
      </div>
      <div class="card section">
-      <div class="complaint">
-       <div class="cicon">
-        🗑️
-       </div>
-       <main>
-        <b>
-         MCC-2026-001245
-        </b>
-        <span>
-         Garbage accumulation • Ward 12 • Submitted 28 Sep 2026
-        </span>
-       </main>
-       <span class="status progress">
-        In Progress
-       </span>
-       <button class="primary track-btn" style="padding:8px 11px;font-size:10px">
-        Track
-       </button>
-       <button class="edit-complaint-btn" style="padding:8px 11px;font-size:10px">
-        Edit / Correction
-       </button>
-      </div>
-      <div class="complaint">
-       <div class="cicon">
-        💡
-       </div>
-       <main>
-        <b>
-         MCC-2026-001219
-        </b>
-        <span>
-         Street light • Ward 8 • Submitted 25 Sep 2026
-        </span>
-       </main>
-       <span class="status pending">
-        Pending
-       </span>
-       <button class="primary track-btn" style="padding:8px 11px;font-size:10px">
-        Track
-       </button>
-       <button class="edit-complaint-btn" style="padding:8px 11px;font-size:10px">
-        Edit / Correction
-       </button>
-      </div>
-      <div class="complaint">
-       <div class="cicon">
-        🚰
-       </div>
-       <main>
-        <b>
-         MCC-2026-001180
-        </b>
-        <span>
-         Water leakage • Ward 4 • Submitted 18 Sep 2026
-        </span>
-       </main>
-       <span class="status resolved">
-        Resolved
-       </span>
-       <button class="primary feedback-btn" style="padding:8px 11px;font-size:10px">
-        Feedback
-       </button>
+      <!-- Filled from GET /api/complaints by JavaScript 03b. -->
+      <div id="myComplaints">
+       <p class="complaint-empty">
+        Loading your complaints…
+       </p>
       </div>
      </div>
     </section>
@@ -2690,7 +2647,7 @@ body:not(.officer-mode) #officerSectionBtn
         <label>
          Ward / Area
         </label>
-        <select>
+        <select id="ward">
          <option>
           Ward 12 — Civil Lines
          </option>
@@ -2709,7 +2666,7 @@ body:not(.officer-mode) #officerSectionBtn
         <label>
          Exact location
         </label>
-        <input placeholder="Landmark / street / house number"/>
+        <input id="address" placeholder="Landmark / street / house number"/>
        </div>
        <div class="field full">
         <label>
@@ -2718,7 +2675,7 @@ body:not(.officer-mode) #officerSectionBtn
         <div class="drop">
          📸 Drag photos or videos here
          <br/>
-         <input accept="image/*,video/*" multiple="" type="file"/>
+         <input accept="image/*,video/*" multiple="" type="file" id="evidence"/>
         </div>
        </div>
        <div class="field full">
@@ -4776,6 +4733,8 @@ body:not(.officer-mode) #officerSectionBtn
        </div>
       </div>
      </div>
+     <!-- Filled from the complaint's evidence list by JavaScript 03b. -->
+     <div id="trackEvidence"></div>
     </div>
    </div>
    <div class="modal" id="profileModal">
@@ -5059,13 +5018,7 @@ body:not(.officer-mode) #officerSectionBtn
   </div>
   <!-- JavaScript 02 — Login validation and role access -->
   <script>
-   const oldLoginForm=document.getElementById('loginForm');
-const originalLoginHandler=oldLoginForm.onsubmit;
-oldLoginForm.addEventListener('submit',function(){
-  setTimeout(()=>{
-    if(account && document.getElementById('loginError').textContent.includes('Login successful')) launchApp('user');
-  },50);
-});
+   // The citizen login handler in JavaScript 01 opens the app after a successful API login.
 
 // Separate Officer Login flow. Officer details are collected before any officer UI is opened.
 const officerLoginForm=document.getElementById('officerLoginForm');
@@ -5123,7 +5076,7 @@ function launchApp(role='user'){
   document.getElementById('userAvatar').textContent=account.first.charAt(0).toUpperCase();
   page('home');
  }
- document.querySelectorAll('.counter').forEach(el=>{let n=+el.dataset.n;let i=0;let t=setInterval(()=>{i=Math.min(n,i+1);el.textContent=i;if(i===n)clearInterval(t)},35)});
+ document.querySelectorAll('.counter').forEach(el=>{let i=0;let t=setInterval(()=>{const n=+el.dataset.n;i=Math.min(n,i+1);el.textContent=i;if(i>=n)clearInterval(t)},35)});
 }
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>t.classList.remove('show'),2800)}
 function page(name){
@@ -5132,6 +5085,7 @@ if(name==='admin'&&!officerVerified){toast('Officer login required.');officerMod
 if(officerVerified && name==='complaints'){toast('Citizen complaint section is hidden in Officer mode.');return}
 document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));
 document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+if((name==='complaints'||name==='home')&&typeof window.refreshCitizenComplaints==='function')window.refreshCitizenComplaints();
 if(name==='officer'){
   document.body.classList.add('officer-mode');
   const officer=document.getElementById('officer');
@@ -5148,7 +5102,34 @@ document.getElementById('logout').addEventListener('click',()=>{officerVerified=
 document.querySelectorAll('.track-btn').forEach(b=>b.addEventListener('click',()=>document.getElementById('trackModal').classList.add('open')));
 document.querySelectorAll('.feedback-btn').forEach(b=>b.addEventListener('click',()=>document.getElementById('feedbackModal').classList.add('open')));
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.close).classList.remove('open')));
-document.getElementById('submitComplaint').addEventListener('click',()=>{const desc=document.getElementById('description').value.trim();if(!desc){toast('Please add a short description first.');document.getElementById('description').focus();return}const id='MCC-2026-'+String(1246+Math.floor(Math.random()*700)).padStart(6,'0');document.getElementById('successComplaintId').textContent=id;document.getElementById('successModal').classList.add('open');document.getElementById('description').value=''});
+document.getElementById('submitComplaint').addEventListener('click',async()=>{
+ const desc=document.getElementById('description').value.trim();
+ if(!desc){toast('Please add a short description first.');document.getElementById('description').focus();return}
+ const btn=document.getElementById('submitComplaint');
+ btn.disabled=true;btn.textContent='Submitting…';
+ try{
+  const form=new FormData();
+  form.append('description',desc);
+  form.append('category',document.getElementById('category').value);
+  form.append('priority',document.getElementById('priority').value);
+  const ward=document.getElementById('ward'),address=document.getElementById('address');
+  if(ward&&ward.value)form.append('ward',ward.value);
+  if(address&&address.value.trim())form.append('address',address.value.trim());
+  const user=municipalApi.user();
+  if(user&&user.email)form.append('citizenEmail',user.email);
+  const files=document.getElementById('evidence').files;
+  if(files)Array.from(files).forEach(file=>form.append('evidence',file));
+  const data=await municipalApi.request('/api/complaints',{method:'POST',formData:form});
+  document.getElementById('successComplaintId').textContent=data.complaint.complaint_code;
+  document.getElementById('successModal').classList.add('open');
+  document.getElementById('description').value='';
+  if(typeof window.refreshCitizenComplaints==='function')window.refreshCitizenComplaints();
+ }catch(err){
+  toast(err.message);
+ }finally{
+  btn.disabled=false;btn.textContent='Submit Complaint';
+ }
+});
 document.getElementById('successClose').addEventListener('click',()=>{document.getElementById('successModal').classList.remove('open');page('complaints')});
 document.getElementById('successModal').addEventListener('click',e=>{if(e.target.id==='successModal'){document.getElementById('successModal').classList.remove('open');page('complaints')}});
 let rating=0;document.querySelectorAll('#stars button').forEach((b,i)=>b.addEventListener('click',()=>{rating=i+1;document.querySelectorAll('#stars button').forEach((x,j)=>x.classList.toggle('on',j<rating))}));document.getElementById('sendFeedback').addEventListener('click',()=>{if(!rating){toast('Please select a rating.');return}document.getElementById('feedbackModal').classList.remove('open');toast('Thank you! Your feedback was recorded.')});
@@ -5192,7 +5173,6 @@ const desc=document.getElementById('description');desc.addEventListener('input',
    (function(){
   const STORAGE_KEY='municipalCitizenProfileV2';
   const COMPLAINTS_KEY='municipalComplaintsV2';
-  const EMAIL_API='/api/notifications/complaint-registered';
 
   function getProfile(){
     try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')}catch(e){return null}
@@ -5240,15 +5220,15 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   function openModal(id){document.getElementById(id).classList.add('open')}
   function closeModal(id){document.getElementById(id).classList.remove('open')}
 
-  // Persist the registration details locally so profile data survives refresh in this demo.
-  const oldRegister=window.account;
+  // Keep a local copy of the profile after a successful server registration.
   document.getElementById('registrationForm').addEventListener('submit',()=>{
     setTimeout(()=>{
+      if(!municipalApi.user())return;
       if(typeof account!=='undefined' && account){
         const p={...account,mobile:document.getElementById('mobile').value.trim(),address:'',photo:''};
         saveProfileData(p); setProfileUI(p);
       }
-    },80);
+    },400);
   });
 
   // Profile
@@ -5308,43 +5288,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     toast('Correction request submitted for review.');
   };
 
-  // Improve complaint registration: save a persistent demo record and prepare real email API call.
-  const submit=document.getElementById('submitComplaint');
-  if(submit)submit.addEventListener('click',()=>{
-    setTimeout(async()=>{
-      const id=document.getElementById('successComplaintId').textContent;
-      if(!id || id==='MCC-2026-000000')return;
-      const p=currentAccount();
-      const complaint={
-        id, email:p?.email||'', name:((p?.first||'')+' '+(p?.last||'')).trim(),
-        category:document.getElementById('category').value,
-        priority:document.getElementById('priority').value,
-        description:document.getElementById('description').value,
-        createdAt:new Date().toISOString(),status:'Submitted'
-      };
-      const all=getComplaints();all.unshift(complaint);saveComplaints(all);
-
-      // Real email delivery:
-      // Your Node/Express backend should implement POST /api/notifications/complaint-registered.
-      // The browser sends the registered email + complaint data; the server sends the email securely.
-      if(p?.email){
-        try{
-          const r=await fetch(EMAIL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(complaint)});
-          if(r.ok) showEmailStatus('Confirmation email sent to '+p.email);
-          else showEmailStatus('Complaint registered. Email service is not configured yet.');
-        }catch(e){
-          showEmailStatus('Complaint registered. Connect the backend email service to send the confirmation to '+p.email+'.');
-        }
-      }
-    },100);
-  });
-
-  function showEmailStatus(msg){
-    const modal=document.getElementById('successModal');
-    let box=modal.querySelector('.email-status');
-    if(!box){box=document.createElement('div');box.className='email-status';modal.querySelector('.modal-card').appendChild(box)}
-    box.textContent='✉️ '+msg;
-  }
+  // Complaints are saved by the backend in JavaScript 02's submit handler.
 
   // Load saved profile on login/dashboard.
   const saved=getProfile();
@@ -5360,7 +5304,166 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   });
 })();
   </script>
+  <!-- JavaScript 03b — Citizen complaint lists from GET /api/complaints -->
+  <script>
+   (function(){
+  'use strict';
+  const STATUS_CLASS={'pending':'pending','open':'pending','in progress':'progress','resolved':'resolved'};
+  const ICONS={'Garbage / Sanitation':'🗑️','Street Light':'💡','Road Damage':'🛣️','Water Supply / Leakage':'🚰','Drainage / Sewage':'🚽'};
+  const ACTION_STYLE='padding:8px 11px;font-size:10px';
+  let lastList=[];
+
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function fmtDate(v){
+    if(!v)return '';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    if(isNaN(d.getTime()))return '';
+    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+  }
+  function statusClass(status){return STATUS_CLASS[String(status||'pending').toLowerCase()]||'pending';}
+  function row(c,withActions){
+    const status=c.status||'Pending';
+    const parts=[esc(c.category||'Civic complaint')];
+    if(c.ward)parts.push(esc(c.ward));
+    const date=fmtDate(c.created_at);
+    if(date)parts.push('Submitted '+date);
+    let actions='';
+    if(withActions){
+      actions=String(status).toLowerCase()==='resolved'
+        ?'<button class="primary feedback-btn" style="'+ACTION_STYLE+'">Feedback</button>'
+        :'<button class="primary track-btn" style="'+ACTION_STYLE+'">Track</button><button class="edit-complaint-btn" style="'+ACTION_STYLE+'">Edit / Correction</button>';
+    }
+    return '<div class="complaint"><div class="cicon">'+(ICONS[c.category]||'📄')+'</div>'
+      +'<main><b>'+esc(c.complaint_code||'Complaint')+'</b><span>'+parts.join(' • ')+'</span></main>'
+      +'<span class="status '+statusClass(status)+'">'+esc(status)+'</span>'+actions+'</div>';
+  }
+  function message(el,text){if(el)el.innerHTML='<p class="complaint-empty">'+esc(text)+'</p>';}
+  function updateStats(list){
+    const counters=document.querySelectorAll('#home .citizen-overview-stats .counter');
+    if(counters.length<4)return;
+    const count=s=>list.filter(c=>String(c.status||'').toLowerCase()===s).length;
+    const values=[list.length,count('pending'),count('in progress'),count('resolved')];
+    counters.forEach((el,i)=>{el.dataset.n=values[i];el.textContent=values[i];});
+  }
+
+  window.refreshCitizenComplaints=async function(){
+    const mine=document.getElementById('myComplaints');
+    const recent=document.getElementById('recentComplaints');
+    if(!mine&&!recent)return;
+    const user=window.municipalApi.user();
+    if(!user||!user.email){
+      message(mine,'Please login to see your complaints.');
+      message(recent,'Please login to see your complaints.');
+      return;
+    }
+    try{
+      const data=await window.municipalApi.request('/api/complaints?email='+encodeURIComponent(user.email));
+      const list=data.complaints||[];
+      lastList=list;
+      if(mine)mine.innerHTML=list.length?list.map(c=>row(c,true)).join(''):'<p class="complaint-empty">You have no complaints yet.</p>';
+      const latest=list.slice(0,3);
+      if(recent)recent.innerHTML=latest.length?latest.map(c=>row(c,false)).join(''):'<p class="complaint-empty">You have no complaints yet.</p>';
+      updateStats(list);
+    }catch(err){
+      message(mine,err.message);
+      message(recent,err.message);
+    }
+  };
+
+  // Show every evidence file of a complaint in the Track window.
+  function evidenceHtml(list){
+    if(!list.length)return '';
+    const base=(typeof API_BASE==='string')?API_BASE:'';
+    const items=list.map((file,index)=>{
+      const url=base+file;
+      const label='Evidence '+(index+1);
+      if(/\.(jpe?g|png|webp)$/i.test(file)){
+        return '<a href="'+esc(url)+'" target="_blank" rel="noopener"><img alt="'+label+'" src="'+esc(url)+'"></a>';
+      }
+      return '<a class="evidence-file" href="'+esc(url)+'" target="_blank" rel="noopener">🎥 '+label+'</a>';
+    }).join('');
+    return '<div class="track-evidence"><b>Uploaded evidence ('+list.length+')</b><div class="evidence-grid">'+items+'</div></div>';
+  }
+  window.showComplaintEvidence=function(code){
+    const box=document.getElementById('trackEvidence');
+    const title=document.getElementById('trackId');
+    const text=String(code||'').trim();
+    if(title&&text)title.textContent=text;
+    if(!box)return;
+    const complaint=lastList.find(c=>String(c.complaint_code||'').toUpperCase()===text.toUpperCase());
+    box.innerHTML=complaint?evidenceHtml(complaint.evidence_urls||[]):'';
+  };
+
+  // These rows are built after load, so handle their buttons here.
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('#myComplaints button');
+    if(!btn)return;
+    if(btn.classList.contains('track-btn')){
+      const code=btn.closest('.complaint').querySelector('main b').textContent;
+      window.showComplaintEvidence(code);
+      document.getElementById('trackModal').classList.add('open');
+      return;
+    }
+    if(btn.classList.contains('feedback-btn')){document.getElementById('feedbackModal').classList.add('open');return;}
+    if(btn.classList.contains('edit-complaint-btn')){
+      const id=btn.closest('.complaint').querySelector('main b').textContent;
+      document.getElementById('correctionComplaintId').textContent='Complaint: '+id;
+      document.getElementById('correctionModal').dataset.complaintId=id;
+      document.getElementById('correctionModal').classList.add('open');
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded',window.refreshCitizenComplaints);
+  setTimeout(window.refreshCitizenComplaints,400);
+})();
+  </script>
   <style>
+   .complaint-empty
+   {
+     color:#7b8e9b;
+     font-size:12px;
+     margin:10px 0
+   }
+   .track-evidence
+   {
+     margin-top:14px;
+     border-top:1px solid #e3edf4;
+     padding-top:12px
+   }
+   .track-evidence b
+   {
+     display:block;
+     font-size:11px;
+     color:#5d7485;
+     margin-bottom:8px
+   }
+   .track-evidence .evidence-grid
+   {
+     display:flex;
+     flex-wrap:wrap;
+     gap:8px
+   }
+   .track-evidence img
+   {
+     width:82px;
+     height:82px;
+     object-fit:cover;
+     border-radius:9px;
+     border:1px solid #dce8f1;
+     background:#f3f8fb
+   }
+   .track-evidence .evidence-file
+   {
+     display:inline-flex;
+     align-items:center;
+     padding:10px 12px;
+     border-radius:9px;
+     border:1px solid #dce8f1;
+     background:#f3f8fb;
+     font-size:11px;
+     color:#0b67b2;
+     text-decoration:none
+   }
    /* Officer tools: complaint tracking, citizen replies and call support */
 .officer-tools-grid
 {
