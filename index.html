@@ -3463,13 +3463,13 @@ body:not(.officer-mode) #officerSectionBtn
      <span id="userName">
       Citizen
      </span>
-     <button class="icon-btn" id="profileBtn" title="Profile">
+           <button aria-label="Profile" class="icon-btn" id="profileBtn" title="Profile">
       👤
      </button>
-     <button class="icon-btn" id="helpBtnTop" title="Help &amp; Customer Care">
+           <button aria-label="Help and customer care" class="icon-btn" id="helpBtnTop" title="Help &amp; Customer Care">
       ?
      </button>
-     <button class="icon-btn" id="logout" title="Logout">
+           <button aria-label="Log out" class="icon-btn" id="logout" title="Logout">
       ↪
      </button>
     </div>
@@ -3709,7 +3709,7 @@ body:not(.officer-mode) #officerSectionBtn
       </div>
      </div>
      <!-- The old form handlers read these hidden fields, so keep them in sync. -->
-     <select class="ds-hidden-field" id="category">
+     <select aria-label="Complaint category" class="ds-hidden-field" id="category">
       <option value="">
       </option>
       <option>
@@ -3737,7 +3737,7 @@ body:not(.officer-mode) #officerSectionBtn
        Illegal Dumping
       </option>
      </select>
-     <select class="ds-hidden-field" id="ward">
+     <select aria-label="Ward" class="ds-hidden-field" id="ward">
       <option value="">
       </option>
       <option>
@@ -3823,7 +3823,7 @@ body:not(.officer-mode) #officerSectionBtn
         <label for="address">
          Exact location
         </label>
-        <input id="address" maxlength="120" placeholder="Landmark / street / house number" type="text"/>
+        <input autocomplete="street-address" id="address" maxlength="120" placeholder="Landmark / street / house number" type="text"/>
         <div class="ds-count">
          <span id="dsAddressCount">
           0
@@ -3889,7 +3889,7 @@ body:not(.officer-mode) #officerSectionBtn
         <button class="ds-btn ds-btn--secondary" id="dsChoose" type="button">
          Choose photos
         </button>
-        <input accept="image/jpeg,image/png,image/webp,video/mp4" class="ds-file" id="evidence" multiple="" type="file"/>
+        <input accept="image/jpeg,image/png,image/webp,video/mp4" aria-label="Add photos or a video" class="ds-file" id="evidence" multiple="" type="file"/>
        </div>
        <p class="ds-hint" id="dsPhotoHint">
         Up to 10 photos or one MP4 video, JPG, PNG or WebP, 20 MB each.
@@ -4651,9 +4651,9 @@ body:not(.officer-mode) #officerSectionBtn
        </span>
       </div>
       <form id="announcementForm" style="display:grid;gap:8px;margin-bottom:12px">
-       <input class="ds-input" id="announcementTitle" placeholder="Title" type="text"/>
-       <textarea class="ds-input" id="announcementBody" placeholder="Body" rows="3"></textarea>
-       <select class="ds-input" id="announcementCategory">
+       <input aria-label="Announcement title" class="ds-input" id="announcementTitle" placeholder="Title" type="text"/>
+       <textarea aria-label="Announcement text" class="ds-input" id="announcementBody" placeholder="Body" rows="3"></textarea>
+       <select aria-label="Announcement category" class="ds-input" id="announcementCategory">
         <option value="Notice">Notice</option>
         <option value="Water">Water</option>
         <option value="Road">Road</option>
@@ -4945,7 +4945,7 @@ body:not(.officer-mode) #officerSectionBtn
         <label for="garbageAddress">
          Address
         </label>
-        <input id="garbageAddress" maxlength="160" placeholder="House / street / landmark" type="text"/>
+        <input autocomplete="street-address" id="garbageAddress" maxlength="160" placeholder="House / street / landmark" type="text"/>
         <p class="ds-field-error" id="garbageAddress-error" role="alert">
         </p>
        </div>
@@ -5605,13 +5605,13 @@ body:not(.officer-mode) #officerSectionBtn
         Reply to citizen
        </h2>
       </div>
-      <button class="close" data-close="extremeReplyModal">
+      <button aria-label="Close reply window" class="close" data-close="extremeReplyModal" type="button">
        ×
       </button>
      </div>
      <p id="extremeCitizenLabel" style="font-size:11px;color:#718596;margin-bottom:12px;">
      </p>
-     <textarea id="extremeReplyText" placeholder="Write a clear response for this citizen..." style="width:100%;min-height:120px;border:1px solid #d8e5ee;border-radius:10px;padding:12px;resize:vertical;outline:none;"></textarea>
+     <textarea aria-label="Reply to the citizen" id="extremeReplyText" placeholder="Write a clear response for this citizen..." style="width:100%;min-height:120px;border:1px solid #d8e5ee;border-radius:10px;padding:12px;resize:vertical;outline:none;"></textarea>
      <button class="primary" id="sendExtremeReply" style="margin-top:12px;width:100%;">
       ✉ Send Reply
      </button>
@@ -5653,7 +5653,7 @@ body:not(.officer-mode) #officerSectionBtn
        Complaint
       </h2>
      </div>
-     <button class="close" data-close="officerComplaintModal">
+     <button aria-label="Close complaint window" class="close" data-close="officerComplaintModal" type="button">
       ×
      </button>
     </div>
@@ -5822,7 +5822,7 @@ body:not(.officer-mode) #officerSectionBtn
         Request a correction
        </h2>
       </div>
-      <button class="close" data-close="correctionModal">
+      <button aria-label="Close correction window" class="close" data-close="correctionModal" type="button">
        ×
       </button>
      </div>
@@ -5872,7 +5872,7 @@ body:not(.officer-mode) #officerSectionBtn
         Help &amp; Customer Care
        </h2>
       </div>
-      <button class="close" data-close="helpModal">
+      <button aria-label="Close help window" class="close" data-close="helpModal" type="button">
        ×
       </button>
      </div>
@@ -5946,7 +5946,7 @@ body:not(.officer-mode) #officerSectionBtn
         How did we do?
        </h2>
       </div>
-      <button class="close" data-close="feedbackModal">
+      <button aria-label="Close feedback window" class="close" data-close="feedbackModal" type="button">
        ×
       </button>
      </div>
@@ -5954,23 +5954,23 @@ body:not(.officer-mode) #officerSectionBtn
       Rate the resolution of MCC-2026-001180.
      </p>
      <div class="stars" id="stars">
-      <button>
+      <button aria-label="Rate 1 star" type="button">
        ★
       </button>
-      <button>
+      <button aria-label="Rate 2 stars" type="button">
        ★
       </button>
-      <button>
+      <button aria-label="Rate 3 stars" type="button">
        ★
       </button>
-      <button>
+      <button aria-label="Rate 4 stars" type="button">
        ★
       </button>
-      <button>
+      <button aria-label="Rate 5 stars" type="button">
        ★
       </button>
      </div>
-     <textarea id="feedbackText" placeholder="Optional comment" style="width:100%;min-height:90px;border:1px solid #d8e5ee;border-radius:10px;padding:12px"></textarea>
+     <textarea aria-label="Feedback comment" id="feedbackText" placeholder="Optional comment" style="width:100%;min-height:90px;border:1px solid #d8e5ee;border-radius:10px;padding:12px"></textarea>
      <button class="primary" id="sendFeedback" style="margin-top:14px">
       Submit Feedback
      </button>
@@ -6430,12 +6430,13 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   }
 
   // Show every evidence file of a complaint in the Track window.
-  function evidenceHtml(list){
+  function evidenceHtml(list,title){
     if(!list.length)return '';
     const base=(typeof API_BASE==='string')?API_BASE:'';
+    const short=title?String(title).slice(0,60):'Complaint photo';
     const items=list.map((file,index)=>{
       const url=base+file;
-      const label='Evidence '+(index+1);
+      const label=short+' '+(index+1);
       if(/\.(jpe?g|png|webp)$/i.test(file)){
         return '<a href="'+esc(url)+'" target="_blank" rel="noopener"><img alt="'+label+'" src="'+esc(url)+'"></a>';
       }
@@ -6486,7 +6487,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     }
     if(summary)summary.innerHTML=trackSummaryHtml(complaint);
     if(timeline)timeline.innerHTML=timelineHtml(complaint);
-    if(box)box.innerHTML=evidenceHtml(complaint.evidence_urls||[]);
+    if(box)box.innerHTML=evidenceHtml(complaint.evidence_urls||[],complaint.category||complaint.title||'');
     // Show officer replies and saved feedback under the evidence.
     try{
       const repliesData=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(text)+'/replies');
@@ -6859,15 +6860,15 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       <div class="officer-tool-card">
         <h3>🔎 Track Complaint by ID</h3>
         <p>Enter any complaint ID to see its current status, citizen details and officer replies.</p>
-        <input id="officerTrackId" placeholder="Example: MCC-2026-001245" autocomplete="off">
+        <input aria-label="Complaint ID to track" id="officerTrackId" placeholder="Example: MCC-2026-001245" autocomplete="off">
         <button class="officer-action" id="officerTrackBtn">Track Complaint</button>
         <div class="officer-result" id="officerTrackResult"></div>
       </div>
       <div class="officer-tool-card">
         <h3>💬 Reply to Citizen</h3>
         <p>Send an officer response against a complaint. The reply is saved in this browser demo.</p>
-        <input id="officerReplyId" placeholder="Complaint ID">
-        <textarea id="officerReplyText" placeholder="Write your reply to the citizen..."></textarea>
+        <input aria-label="Complaint ID to reply to" id="officerReplyId" placeholder="Complaint ID">
+        <textarea aria-label="Reply to the citizen" id="officerReplyText" placeholder="Write your reply to the citizen..."></textarea>
         <button class="officer-action" id="officerReplyBtn">Send Reply</button>
         <div class="officer-result" id="officerReplyResult"></div>
       </div>
@@ -7334,11 +7335,10 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     </button>
    </div>
    <form class="ai-input" id="aiForm">
-    <input autocomplete="off" id="aiInput" placeholder="Ask about the website or an error...">
-     <button type="submit">
+    <input aria-label="Ask the assistant a question" autocomplete="off" id="aiInput" placeholder="Ask about the website or an error...">
+     <button aria-label="Send question" type="submit">
       ➤
      </button>
-    </input>
    </form>
   </div>
   <button aria-label="Open AI Assistant" class="ai-fab" id="aiFab" title="Ask AI Assistant">
@@ -9095,7 +9095,7 @@ body.officer-mode #emergencyNavBtn
  (function(){
 const top=document.querySelector('.topbar');if(!top)return;
 const tools=document.createElement('div');tools.className='feature-tools';
-tools.innerHTML='<button id="themeToggle" title="Toggle dark theme">☾ Theme</button><div class="notif-wrap"><button id="notifToggle">🔔<i class="badge-dot"></i></button><div class="notif-panel" id="notifPanel"><div class="notif-item"><b>Complaint received</b><span>Your complaint was registered successfully.</span></div><div class="notif-item"><b>Officer assigned</b><span>Your complaint is now assigned.</span></div><div class="notif-item"><b>Work started</b><span>Field action has started.</span></div></div></div>';
+tools.innerHTML='<button id="themeToggle" title="Toggle dark theme">☾ Theme</button><div class="notif-wrap"><button aria-label="Notifications" id="notifToggle" type="button">🔔<i class="badge-dot"></i></button><div class="notif-panel" id="notifPanel"><div class="notif-item"><b>Complaint received</b><span>Your complaint was registered successfully.</span></div><div class="notif-item"><b>Officer assigned</b><span>Your complaint is now assigned.</span></div><div class="notif-item"><b>Work started</b><span>Field action has started.</span></div></div></div>';
 const languageControl=document.getElementById('languageControl');
 if(languageControl) tools.insertBefore(languageControl,document.getElementById('themeToggle'));
 top.insertBefore(tools,top.querySelector('.user-chip'));
@@ -9105,7 +9105,7 @@ document.getElementById('notifToggle').onclick=e=>{e.stopPropagation();document.
 const fi=document.querySelector('.drop input[type=file]');if(fi){const p=document.createElement('div');p.className='upload-preview';fi.parentElement.appendChild(p);fi.onchange=()=>{p.innerHTML='';[...fi.files].slice(0,6).forEach(f=>{if(f.type.startsWith('image/')){const i=document.createElement('img');i.className='upload-thumb';i.src=URL.createObjectURL(f);p.appendChild(i)}else{const s=document.createElement('div');s.className='upload-thumb';s.textContent='🎥';s.style.display='grid';s.style.placeItems='center';p.appendChild(s)}});toast(fi.files.length+' evidence file(s) ready')}}
 const d=document.getElementById('description'),pr=document.getElementById('priority');if(d&&pr){const h=document.createElement('div');h.className='priority-hint';pr.parentElement.appendChild(h);const w=document.createElement('div');w.className='duplicate-warning';w.innerHTML='<b>Possible duplicate complaint</b><br>Please check My Complaints before submitting another report.';d.parentElement.appendChild(w);d.oninput=()=>{const v=d.value.toLowerCase();let s='Medium';if(/sewage|gas leak|fallen pole|live wire|major flooding|open manhole/.test(v))s='Critical';else if(/accident|danger|deep pothole|water main|overflow|blocked road/.test(v))s='High';pr.value=s;h.textContent='Suggested priority: '+s;w.classList.toggle('show',v.length>25&&/garbage|waste|dump|street light|pothole|road|water|leak|drain/.test(v))}}
 document.querySelectorAll('#complaints .complaint').forEach(r=>{if(r.querySelector('.resolved')){const b=document.createElement('button');b.className='reopen-btn';b.textContent='Reopen';b.onclick=()=>{toast('Reopen request submitted for review.');b.textContent='Requested';b.disabled=true};r.appendChild(b)}});
-const a=document.createElement('div');a.className='assistant';a.innerHTML='<div class="assistant-card" id="assistantCard"><div class="assistant-head">🤖 Civic Help Assistant</div><div class="assistant-body"><p>Choose a service for quick guidance.</p><div class="assistant-actions"><button data-h="new">📣 Register a complaint</button><button data-h="track">🎫 Track my complaint</button><button data-h="map">📍 Complaints near me</button><button data-h="status">ℹ️ Explain complaint statuses</button></div></div></div><button class="assistant-btn" id="assistantBtn">🤖</button>';document.body.appendChild(a);
+const a=document.createElement('div');a.className='assistant';a.innerHTML='<div class="assistant-card" id="assistantCard"><div class="assistant-head">🤖 Civic Help Assistant</div><div class="assistant-body"><p>Choose a service for quick guidance.</p><div class="assistant-actions"><button data-h="new">📣 Register a complaint</button><button data-h="track">🎫 Track my complaint</button><button data-h="map">📍 Complaints near me</button><button data-h="status">ℹ️ Explain complaint statuses</button></div></div></div><button aria-label="Open the help assistant" class="assistant-btn" id="assistantBtn" type="button">🤖</button>';document.body.appendChild(a);
 document.getElementById('assistantBtn').onclick=()=>document.getElementById('assistantCard').classList.toggle('open');
 })();
 
@@ -10036,7 +10036,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
         if(body){
           const rows=(data.corrections||[]).filter(c=>c.status==='Pending');
           if(!rows.length){body.innerHTML='<tr><td colspan="6">No open corrections.</td></tr>';}else{
-            body.innerHTML=rows.map(c=>'<tr data-id="'+esc(c.id)+'"><td>'+esc(c.complaint_id)+'</td><td>'+esc(c.citizen_email)+'</td><td>'+esc(c.message)+'</td><td>'+esc(fmtDateTime(c.created_at))+'</td><td><input class="corr-note" placeholder="note" style="width:100%"></td><td><button class="ds-btn ds-btn--secondary corr-approve" type="button">Approve</button> <button class="ds-btn ds-btn--ghost corr-reject" type="button">Reject</button></td></tr>').join('');
+            body.innerHTML=rows.map(c=>'<tr data-id="'+esc(c.id)+'"><td>'+esc(c.complaint_id)+'</td><td>'+esc(c.citizen_email)+'</td><td>'+esc(c.message)+'</td><td>'+esc(fmtDateTime(c.created_at))+'</td><td><input aria-label="Correction note" class="corr-note" placeholder="note" style="width:100%"></td><td><button class="ds-btn ds-btn--secondary corr-approve" type="button">Approve</button> <button class="ds-btn ds-btn--ghost corr-reject" type="button">Reject</button></td></tr>').join('');
           }
         }
       }catch(e){}
@@ -11701,7 +11701,7 @@ body.ds-shell #userWardMap .ward-label
     thumbs.innerHTML=picked.map((file,index)=>{
       const isImage=file.type.startsWith('image/');
       const media=isImage
-        ?'<img alt="'+file.name+'" src="'+URL.createObjectURL(file)+'">'
+        ?'<img alt="" src="'+URL.createObjectURL(file)+'">'
         :'<div class="ds-thumb-video" aria-hidden="true">🎬</div>';
       return '<div class="ds-thumb">'+media
         +'<button aria-label="Remove '+file.name+'" class="ds-thumb-remove" data-index="'+index+'" type="button">×</button></div>';
