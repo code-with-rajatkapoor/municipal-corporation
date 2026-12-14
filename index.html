@@ -4641,6 +4641,34 @@ body:not(.officer-mode) #officerSectionBtn
        </b>
       </div>
      </div>
+     <div class="ds-panel" id="adminAnnouncementsPanel">
+      <div class="ds-panel-head">
+       <h2>
+        Announcements
+       </h2>
+       <span class="ds-muted">
+        Publish civic notices
+       </span>
+      </div>
+      <form id="announcementForm" style="display:grid;gap:8px;margin-bottom:12px">
+       <input class="ds-input" id="announcementTitle" placeholder="Title" type="text"/>
+       <textarea class="ds-input" id="announcementBody" placeholder="Body" rows="3"></textarea>
+       <select class="ds-input" id="announcementCategory">
+        <option value="Notice">Notice</option>
+        <option value="Water">Water</option>
+        <option value="Road">Road</option>
+        <option value="Sanitation">Sanitation</option>
+        <option value="Health">Health</option>
+       </select>
+       <button class="ds-btn ds-btn--primary" type="submit">Publish</button>
+      </form>
+      <div style="overflow-x:auto">
+       <table style="width:100%;border-collapse:collapse">
+        <thead><tr><th>Title</th><th>Category</th><th>Date</th><th>Action</th></tr></thead>
+        <tbody id="adminAnnouncementsBody"><tr><td colspan="4">Loading…</td></tr></tbody>
+       </table>
+      </div>
+     </div>
      <div class="ds-panel" id="adminListPanel">
       <div class="ds-panel-head">
        <h2>
@@ -5005,6 +5033,7 @@ body:not(.officer-mode) #officerSectionBtn
        Sample content
       </span>
      </div>
+     <div id="newsAnnouncements" style="display:grid;gap:12px;margin-top:16px"></div>
      <div class="ds-card" id="adminCorrectionsCard" style="margin-top:16px">
       <h3>Corrections</h3>
       <div style="overflow-x:auto">
@@ -7319,32 +7348,41 @@ const desc=document.getElementById('description');desc.addEventListener('input',
    <i class="ai-badge">
    </i>
   </button>
-  <!-- JavaScript 05 — AI Civic Help Assistant -->
+  <!-- JavaScript 05 — Help search -->
   <script>
    (function(){
   const fab=document.getElementById('aiFab'),chat=document.getElementById('aiAssistant'),close=document.getElementById('aiClose'),msgs=document.getElementById('aiMessages'),form=document.getElementById('aiForm'),input=document.getElementById('aiInput');
   if(!fab||!chat||!msgs)return;
-  function addMsg(text,type){const d=document.createElement('div');d.className='ai-msg '+type;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight}
-  function answer(q){
-    const x=q.toLowerCase().trim();
-    const website=/website|site|portal|page|dashboard|login|logout|profile|complaint|officer|admin|button|menu|form|map|worker|ai|assistant|screen|display|popup|notification|email|track|register/.test(x);
-    const error=/error|bug|wrong|not working|doesn't work|doesnt work|failed|failure|broken|crash|blank|stuck|loading|not opening|not showing|missing|problem|issue/.test(x);
-    if(!website && !error) return 'I am limited to questions about this municipal website and errors/issues in the website. Please ask me about a page, button, login, complaint feature, map, dashboard, AI assistant, or an error you are seeing.';
-    if(/login|sign in|log in/.test(x)) return 'For a login problem, check that the correct role is selected and that the entered credentials/ID match the demo details. If the Login button does nothing, refresh the page and try again.';
-    if(/button|click|tap/.test(x) && error) return 'If a button is not working, refresh the page first. Then check whether required fields are filled. If it still fails, tell me the exact button name and what happens after you click it.';
-    if(/loading|blank|not opening|screen|page/.test(x) && error) return 'If a page is blank or keeps loading, refresh Chrome and reopen the HTML file. If the problem remains, tell me which page is affected and describe what you see.';
-    if(/complaint|register|track/.test(x) && error) return 'If the complaint feature shows an error, tell me the exact complaint ID or button/section involved and the message shown on screen. I can help identify the likely website-side problem.';
-    if(/map|location|worker/.test(x) && error) return 'If the map or worker location is not showing, refresh the page and check that the relevant officer section is open. For truly live locations, the website also needs a real GPS/backend connection.';
-    if(/ai|assistant|robot/.test(x) && error) return 'If the AI assistant is not opening or replying, refresh the page and click the robot icon again. Tell me the exact message or behavior if it still fails.';
-    if(/email|notification/.test(x) && error) return 'If an email or notification is not appearing, check the browser/website flow first. This single-file demo does not provide a real backend email service unless one is connected.';
-    if(error) return 'I can help troubleshoot that website issue. Please tell me the page/section, the button or feature involved, and the exact error message or behavior you see.';
-    return 'Sure. Ask me about how this municipal website works, its pages/features, or an error you are getting.';
+  // Rename the helper to an honest search box.
+  const title=chat.querySelector('.ai-head strong');
+  if(title)title.textContent='Search help';
+  const small=chat.querySelector('.ai-head small');
+  if(small)small.textContent='Filter the help cards below';
+  input.placeholder='Search help';
+  // Build a small list of help cards from the quick topics.
+  const cards=[
+    {q:'How do I use this website?',a:'Use the menu to open pages. Register a complaint from the form, then track it with the complaint code.'},
+    {q:'I found an error on the website. What should I do?',a:'Refresh the page first. If it remains, note the page and the exact message and report it.'},
+    {q:'The button is not working. How can I fix it?',a:'Check required fields, then refresh. Try again after the page reloads.'},
+    {q:'The website is not loading correctly.',a:'Refresh the browser. If a page stays blank, reopen the portal and try again.'}
+  ];
+  function renderCards(filter){
+    const x=(filter||'').toLowerCase().trim();
+    const matches=cards.filter(c=>!x||c.q.toLowerCase().includes(x)||c.a.toLowerCase().includes(x));
+    msgs.innerHTML='';
+    if(!matches.length){
+      const d=document.createElement('div');d.className='ai-msg bot';d.textContent='No match. Try another word.';msgs.appendChild(d);return;
+    }
+    matches.forEach(c=>{
+      const q=document.createElement('div');q.className='ai-msg user';q.textContent=c.q;msgs.appendChild(q);
+      const a=document.createElement('div');a.className='ai-msg bot';a.textContent=c.a;msgs.appendChild(a);
+    });
   }
-  function ask(q){if(!q.trim())return;addMsg(q,'user');setTimeout(()=>addMsg(answer(q),'bot'),220)}
-  fab.addEventListener('click',()=>{chat.classList.add('open');if(!msgs.children.length){addMsg('Hi! 👋 I am your Municipal AI Assistant. Ask me about this website, any feature, or an error you are seeing. I only handle website-related questions.','bot')}input.focus()});
+  fab.addEventListener('click',()=>{chat.classList.add('open');if(!msgs.children.length)renderCards('');input.focus()});
   close.addEventListener('click',()=>chat.classList.remove('open'));
-  form.addEventListener('submit',e=>{e.preventDefault();const q=input.value;input.value='';ask(q)});
-  document.querySelectorAll('.ai-quick button').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.q)));
+  form.addEventListener('submit',e=>{e.preventDefault();renderCards(input.value);input.value='';});
+  input.addEventListener('input',()=>renderCards(input.value));
+  document.querySelectorAll('.ai-quick button').forEach(b=>b.addEventListener('click',()=>renderCards(b.dataset.q)));
 })();
   </script>
   <!-- JavaScript 06 — Toast notifications and small UI helpers -->
@@ -8819,7 +8857,57 @@ body.officer-mode #emergencyNavBtn
   syncRoleVisibility();
 })();
   </script>
- </body>
+   <script>
+   (function(){
+  'use strict';
+  const form=document.getElementById('announcementForm');
+  const body=document.getElementById('adminAnnouncementsBody');
+  if(!form||!body)return;
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function fmtDate(v){
+    if(!v)return '';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    if(isNaN(d.getTime()))return esc(v);
+    return d.toLocaleDateString();
+  }
+  async function load(){
+    try{
+      const data=await window.municipalApi.request('/api/announcements');
+      const list=data.announcements||[];
+      if(!list.length){body.innerHTML='<tr><td colspan="4">No announcements yet.</td></tr>';return;}
+      body.innerHTML=list.map(a=>'<tr data-id="'+esc(a.id)+'"><td>'+esc(a.title)+'</td><td>'+esc(a.category)+'</td><td>'+fmtDate(a.published_at)+'</td><td><button class="ds-btn ds-btn--ghost ann-hide" type="button" data-id="'+esc(a.id)+'">Hide</button></td></tr>').join('');
+    }catch(err){
+      body.innerHTML='<tr><td colspan="4">Cannot load announcements.</td></tr>';
+    }
+  }
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const title=document.getElementById('announcementTitle').value.trim();
+    const bodyText=document.getElementById('announcementBody').value.trim();
+    const category=document.getElementById('announcementCategory').value;
+    try{
+      await window.municipalApi.request('/api/announcements',{method:'POST',body:JSON.stringify({title,body:bodyText,category})});
+      form.reset();
+      await load();
+    }catch(err){
+      if(typeof toast==='function')toast(err&&err.message?err.message:'Cannot publish.');
+    }
+  });
+  body.addEventListener('click',async e=>{
+    const btn=e.target.closest('.ann-hide');
+    if(!btn)return;
+    try{
+      await window.municipalApi.request('/api/announcements/'+encodeURIComponent(btn.dataset.id),{method:'PATCH',body:JSON.stringify({active:0})});
+      await load();
+    }catch(err){
+      if(typeof toast==='function')toast(err&&err.message?err.message:'Cannot hide.');
+    }
+  });
+  load();
+  document.addEventListener('click',e=>{if(e.target.closest('[data-ds-page="admin"],[data-page="admin"]'))setTimeout(load,120);});
+})();
+  </script>
+  </body>
 </html>
 <style>
  .feature-tools
@@ -11853,68 +11941,40 @@ body.ds-shell #userWardMap .ward-label
   load();
 })();
   </script>
-  <!-- JavaScript 17 — Municipal news cards -->
+  <!-- JavaScript 17 — Municipal announcements -->
   <script>
    (function(){
   'use strict';
-  const box=document.getElementById('dsNewsList');
+  const box=document.getElementById('newsAnnouncements');
   if(!box)return;
-  // Demo text, kept from the old page. The header carries the "Sample content" chip.
-  const ITEMS=[
-    {source:'The Times of India',url:'https://timesofindia.indiatimes.com/city/kanpur/officials-told-to-rectify-road-related-issues-within-timeframe/articleshow/134490763.cms',
-     title:'Kanpur: Road-related civic issues',
-     short:'Officials were directed to inspect and rectify road-related problems within specified timeframes.',
-     more:'Road leaks and repair work were also reviewed in the same meeting.'},
-    {source:'Amar Ujala',url:'https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-municipal-corporation-mayor-holds-meeting-with-all-departments-orders-immediate-road-repairs-2026-09-25',
-     title:'Kanpur: Road repair coordination',
-     short:'A municipal review meeting discussed damaged roads and coordination with other agencies.',
-     more:'Water, PWD, electricity and metro agencies were asked to plan repair work together.'},
-    {source:'The Times of India',url:'https://timesofindia.indiatimes.com/city/jaipur/mayor-holds-review-meet-calls-for-single-window-services/articleshow/134599924.cms',
-     title:'Jaipur: Civic service monitoring',
-     short:'A recent review meeting focused on streamlined civic services and field monitoring.',
-     more:'The meeting also asked for prompt redressal of public grievances.'},
-    {source:'The Times of India',url:'https://timesofindia.indiatimes.com/city/madurai/paver-blocks-to-replace-damaged-tar-roads-in-madurai-wards/articleshow/134599789.cms',
-     title:'Madurai: Road improvement works',
-     short:'The corporation approved ward-level projects to replace water-damaged tar roads.',
-     more:'The damaged tar roads will be replaced with paver blocks in several wards.'}
-  ];
-
   function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-
-  function card(item,index){
-    return '<article class="ds-news-card">'
-      +'<div class="ds-news-meta"><span>Sample content</span><span>'+esc(item.source)+'</span></div>'
-      +'<h2>'+esc(item.title)+'</h2>'
-      +'<p>'+esc(item.short)+'</p>'
-      +'<p class="ds-news-more" id="dsNewsMore'+index+'" hidden>'+esc(item.more)+'</p>'
-      +'<div class="ds-news-actions">'
-      +'<button aria-controls="dsNewsMore'+index+'" aria-expanded="false" class="ds-news-toggle" type="button">Read more</button>'
-      +'<a class="ds-news-source" href="'+esc(item.url)+'" rel="noopener" target="_blank">Open source ↗</a>'
-      +'</div></article>';
+  function fmtDate(v){
+    if(!v)return '';
+    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
+    if(isNaN(d.getTime()))return esc(v);
+    return d.toLocaleDateString();
   }
-
-  function render(){
-    if(!ITEMS.length){
-      box.innerHTML='<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📰</div><p>No news items yet.</p></div>';
+  function render(list){
+    if(!list.length){
+      box.innerHTML='<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📰</div><p>No announcements yet.</p></div>';
       return;
     }
-    box.innerHTML=ITEMS.map(card).join('');
+    box.innerHTML=list.map(a=>'<article class="ds-news-card">'
+      +'<div class="ds-news-meta"><span class="ds-pill">'+esc(a.category)+'</span><span>'+fmtDate(a.published_at)+'</span></div>'
+      +'<h2>'+esc(a.title)+'</h2>'
+      +'<p>'+esc(a.body)+'</p>'
+      +'</article>').join('');
   }
-
-  // Read more opens the extra text in place.
-  box.addEventListener('click',e=>{
-    const btn=e.target.closest('.ds-news-toggle');
-    if(!btn)return;
-    const more=document.getElementById(btn.getAttribute('aria-controls'));
-    if(!more)return;
-    const open=more.hidden;
-    more.hidden=!open;
-    btn.setAttribute('aria-expanded',open?'true':'false');
-    btn.textContent=open?'Read less':'Read more';
-  });
-
-  // Keep the skeleton for a moment so the page never jumps in empty.
-  setTimeout(render,250);
+  async function load(){
+    try{
+      const data=await window.municipalApi.request('/api/announcements');
+      render(data.announcements||[]);
+    }catch(err){
+      box.innerHTML='<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📰</div><p>Cannot load announcements.</p></div>';
+    }
+  }
+  load();
+  document.addEventListener('click',e=>{if(e.target.closest('[data-ds-page="municipalNews"],[data-page="municipalNews"]'))setTimeout(load,120);});
 })();
   </script>
   <!-- JavaScript 18 — Garbage pickup form -->
