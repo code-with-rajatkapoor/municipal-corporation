@@ -4805,6 +4805,16 @@ body:not(.officer-mode) #officerSectionBtn
       </form>
       <p class="ds-muted" id="officerFormMsg" role="status">
       </p>
+      <!-- An admin can give a citizen a new password when the old one is lost. -->
+      <form id="adminResetForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px">
+       <input autocomplete="off" class="ds-input" id="adminResetEmail" placeholder="Citizen or officer email" required="" style="flex:1;min-width:200px" type="email"/>
+       <input autocomplete="new-password" class="ds-input" id="adminResetPassword" placeholder="New password" required="" style="flex:1;min-width:160px" type="password"/>
+       <button class="ds-btn ds-btn--secondary" type="submit">
+        Reset password
+       </button>
+       <span class="ds-muted" id="adminResetMsg" role="status">
+       </span>
+      </form>
       <div style="overflow-x:auto">
        <table style="width:100%;border-collapse:collapse">
         <thead><tr><th>Name</th><th>Email</th><th>Ward</th><th>Password</th></tr></thead>
@@ -9269,6 +9279,23 @@ body.officer-mode #emergencyNavBtn
       body.innerHTML='<tr><td colspan="4">'+esc(err.message||'Cannot load officers.')+'</td></tr>';
     }
   }
+
+  // Reset the password of a citizen or an officer by email.
+  const resetForm=document.getElementById('adminResetForm');
+  if(resetForm)resetForm.addEventListener('submit',async function(e){
+    e.preventDefault();
+    const msg=document.getElementById('adminResetMsg');
+    const email=document.getElementById('adminResetEmail').value.trim();
+    const password=document.getElementById('adminResetPassword').value;
+    msg.textContent='Saving…';
+    try{
+      await municipalApi.request('/api/admin/password-reset',{method:'POST',body:{email,password}});
+      msg.textContent='Password reset for '+email+'.';
+      resetForm.reset();
+    }catch(err){
+      msg.textContent=err.message;
+    }
+  });
 
   // One click opens a small row with a new password field. Save sends PATCH
   // /api/admin/officers/:id, which only an admin may call.

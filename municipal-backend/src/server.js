@@ -734,6 +734,22 @@ app.post('/api/admin/officers', requireAuth, requireRole('admin'), validate(z.ob
   }
 });
 
+// An admin may reset the password of a citizen or an officer, by email.
+app.post('/api/admin/password-reset', requireAuth, requireRole('admin'), validate(z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
+  password: z.string().min(8, 'Use at least 8 characters.')
+    .regex(/[A-Za-z]/, 'Use at least one letter.')
+    .regex(/[0-9]/, 'Use at least one number.')
+})), async (req, res, next) => {
+  try {
+    const user = await db.resetPasswordByEmail(req.body.email, req.body.password);
+    if (!user) return res.status(404).json({ ok: false, error: 'No citizen or officer uses this email.' });
+    res.status(200).json({ ok: true, user });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // An admin may also set a new password for an officer. A new password goes
 // through the same rules as registration.
 const officerUpdateSchema = z.object({

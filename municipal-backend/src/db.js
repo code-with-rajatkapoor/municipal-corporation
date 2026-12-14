@@ -314,6 +314,16 @@ async function resetOfficerPassword(id, newPassword) {
   return getUserById(id);
 }
 
+// An admin may set a new password for any citizen or officer, by email. The
+// admin account itself stays out of this route.
+async function resetPasswordByEmail(email, newPassword) {
+  const user = await get('SELECT id, role FROM users WHERE email = ?', [email]);
+  if (!user || user.role === 'admin') return null;
+  const hashed = await bcrypt.hash(newPassword, 10);
+  await run('UPDATE users SET password = ? WHERE id = ?', [hashed, user.id]);
+  return getUserById(user.id);
+}
+
 // Create the first admin from env if none exists. Never hardcode a password.
 async function bootstrapAdmin() {
   const row = await get("SELECT COUNT(*) c FROM users WHERE role = 'admin'");
@@ -735,6 +745,7 @@ module.exports = {
   updateProfile,
   changePassword,
   resetOfficerPassword,
+  resetPasswordByEmail,
   createComplaint,
   getComplaints,
   adminComplaints,
