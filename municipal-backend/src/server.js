@@ -164,6 +164,21 @@ const replySchema = z.object({
   message: z.string().trim().min(1, 'Message is required.').max(2000, 'Message is too long.')
 });
 
+const ANNOUNCEMENT_CATEGORIES = ['Notice', 'Water', 'Road', 'Sanitation', 'Health'];
+
+const announcementSchema = z.object({
+  title: z.string().trim().min(4, 'Title must be 4 to 120 characters.').max(120, 'Title must be 4 to 120 characters.'),
+  body: z.string().trim().min(10, 'Body must be 10 to 2000 characters.').max(2000, 'Body must be 10 to 2000 characters.'),
+  category: z.enum(ANNOUNCEMENT_CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category.' }) })
+});
+
+const announcementUpdateSchema = z.object({
+  title: z.string().trim().min(4, 'Title must be 4 to 120 characters.').max(120, 'Title must be 4 to 120 characters.').optional(),
+  body: z.string().trim().min(10, 'Body must be 10 to 2000 characters.').max(2000, 'Body must be 10 to 2000 characters.').optional(),
+  category: z.enum(ANNOUNCEMENT_CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category.' }) }).optional(),
+  active: z.coerce.number().int().min(0).max(1).optional()
+});
+
 // Remove saved files, for example when the request is rejected.
 async function removeFiles(files) {
   if (!files || !files.length) return;
@@ -461,6 +476,37 @@ app.get('/api/admin/stats', requireAuth, requireRole('admin'), async (req, res, 
   try {
     const stats = await db.getAdminStats();
     res.status(200).json({ ok: true, stats });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Announcements (public read, admin write) ---
+app.get('/api/announcements', async (req, res, next) => {
+  try {
+    const announcements = db.getAnnouncements();
+    res.status(200).json({ ok: true, announcements });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/announcements', requireAuth, requireRole('admin'), validate(announcementSchema), async (req, res, next) => {
+  try {
+    const { title, body, category } = req.body;
+    const announcement = db.createAnnouncement({ title, body, category, authorEmail: req.user.email });
+    res.status(201).json({ ok: true, announcement });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch('/api/announcements/:id', requireAuth, requireRole('admin'), validate(announcementUpdateSchema), async (req, res, next) => {
+  try {
+    const { title, body, category, active } = req.body;
+    const updated = db.updateAnnouncement(req.params.id, { title, body, category, active });
+    if (!updated) return res.status(404).json({ ok: false, error: 'Announcement not found.' });
+    res.status(200).json({ ok: true, announcement: updated });
   } catch (err) {
     next(err);
   }

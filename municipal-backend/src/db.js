@@ -99,6 +99,16 @@ db.exec(`
     message TEXT NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS announcements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    category TEXT NOT NULL,
+    published_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    author_email TEXT,
+    active INTEGER DEFAULT 1
+  );
 `);
 
 // Older database files do not have the evidence_urls column yet.
@@ -452,6 +462,30 @@ function getReplies(complaintId) {
   return db.prepare('SELECT * FROM officer_replies WHERE complaint_id = ? ORDER BY created_at ASC').all(complaintId);
 }
 
+// --- Announcements ---
+// The public list shows only active announcements, newest first, at most 30.
+function getAnnouncements() {
+  return db.prepare('SELECT * FROM announcements WHERE active = 1 ORDER BY published_at DESC, id DESC LIMIT 30').all();
+}
+
+function createAnnouncement({ title, body, category, authorEmail }) {
+  const info = db.prepare('INSERT INTO announcements (title, body, category, author_email, active) VALUES (?, ?, ?, ?, 1)').run(title, body, category, authorEmail || null);
+  return db.prepare('SELECT * FROM announcements WHERE id = ?').get(info.lastInsertRowid);
+}
+
+function updateAnnouncement(id, { title, body, category, active }) {
+  const fields = [];
+  const params = [];
+  if (title !== undefined) { fields.push('title = ?'); params.push(title); }
+  if (body !== undefined) { fields.push('body = ?'); params.push(body); }
+  if (category !== undefined) { fields.push('category = ?'); params.push(category); }
+  if (active !== undefined) { fields.push('active = ?'); params.push(active ? 1 : 0); }
+  if (!fields.length) return db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+  params.push(id);
+  db.prepare('UPDATE announcements SET ' + fields.join(', ') + ' WHERE id = ?').run(...params);
+  return db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+}
+
 // Export database instance and helper functions required by server.js
 module.exports = {
   db,
@@ -476,5 +510,8 @@ module.exports = {
   getCorrections,
   updateCorrection,
   addReply,
-  getReplies
+  getReplies,
+  getAnnouncements,
+  createAnnouncement,
+  updateAnnouncement
 };
