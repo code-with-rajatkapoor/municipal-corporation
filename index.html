@@ -2384,6 +2384,9 @@ window.wireSignInPrompt=function(box){
   const btn=box.querySelector('.ds-signin-btn');
   if(btn)btn.addEventListener('click',()=>{if(typeof window.municipalGoLogin==='function')window.municipalGoLogin();});
 };
+// One short shared answer per read, so a page load does not download the same
+// list twice. Any saved change clears it.
+const GET_CACHE=new Map();
 window.municipalApi={
   token(){return localStorage.getItem(AUTH_TOKEN_KEY)||''},
   user(){try{return JSON.parse(localStorage.getItem(AUTH_USER_KEY)||'null')}catch(e){return null}},
@@ -2391,6 +2394,20 @@ window.municipalApi={
   clearSession(){localStorage.removeItem(AUTH_USER_KEY);localStorage.removeItem(AUTH_TOKEN_KEY)},
   async request(path,options){
     const opt=options||{};
+    const method=String(opt.method||'GET').toUpperCase();
+    if(method==='GET'&&!opt.wake){
+      const hit=GET_CACHE.get(path);
+      if(hit&&Date.now()-hit.at<1500)return hit.promise;
+      const promise=this._send(path,opt);
+      GET_CACHE.set(path,{at:Date.now(),promise});
+      promise.catch(()=>GET_CACHE.delete(path));
+      return promise;
+    }
+    // A saved change makes every earlier answer old.
+    GET_CACHE.clear();
+    return this._send(path,opt);
+  },
+  async _send(path,opt){
     const headers={};
     if(this.token())headers.Authorization='Bearer '+this.token();
     let body;
@@ -6523,6 +6540,7 @@ let verifiedOfficerId='';
 let verifiedOfficerName='';
 const officerModal=document.getElementById('officerLoginModal');
 const officerIdInput=document.getElementById('officerIdInput');
+const officerNameInput=document.getElementById('officerNameInput');
 const officerIdError=document.getElementById('officerIdError');
 document.getElementById('officerSectionBtn').addEventListener('click',()=>{
  if(officerVerified){page('officer');return;}
@@ -6533,9 +6551,9 @@ document.getElementById('officerSectionBtn').addEventListener('click',()=>{
 const verifyOfficerBtn=document.getElementById('verifyOfficer');
 if(verifyOfficerBtn)verifyOfficerBtn.addEventListener('click',()=>{
  const id=officerIdInput.value.trim().toUpperCase();
- const officerName=document.getElementById('officerNameInput').value.trim();
+ const officerName=officerNameInput?officerNameInput.value.trim():'';
  if(!id){officerIdError.textContent='Please enter your Officer ID.';officerIdError.classList.add('show');officerIdInput.focus();return;}
- if(!officerName){officerIdError.textContent='Please enter your Officer Name.';officerIdError.classList.add('show');document.getElementById('officerNameInput').focus();return;}
+ if(!officerName){officerIdError.textContent='Please enter your Officer Name.';officerIdError.classList.add('show');if(officerNameInput)officerNameInput.focus();return;}
  officerVerified=true;verifiedOfficerId=id;verifiedOfficerName=officerName;document.body.classList.add('officer-mode');officerIdError.classList.remove('show');officerModal.classList.remove('open');
  document.getElementById('officerWelcome').textContent='Welcome, '+officerName+' • Officer ID: '+id+' • Review complaints, update field work and analyse your assigned workload.';
  document.getElementById('officerSectionBtn').textContent='👷 Officer: '+officerName;
@@ -6892,9 +6910,11 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     const short=title?String(title).slice(0,60):'Complaint photo';
     const items=list.map((file,index)=>{
       const url=base+file;
+      // The grid shows the small copy; the link opens the full photo.
+      const small=url+(url.includes('?')?'&':'?')+'size=list';
       const label=short+' '+(index+1);
       if(!/\.(mp4|mov|webm)$/i.test(file)){
-        return '<a href="'+esc(url)+'" target="_blank" rel="noopener"><img alt="'+label+'" src="'+esc(url)+'"></a>';
+        return '<a href="'+esc(url)+'" target="_blank" rel="noopener"><img alt="'+label+'" src="'+esc(small)+'"></a>';
       }
       return '<a class="evidence-file" href="'+esc(url)+'" target="_blank" rel="noopener">🎥 '+label+'</a>';
     }).join('');
@@ -7359,11 +7379,11 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     document.getElementById('officerTrackId').addEventListener('keydown',e=>{if(e.key==='Enter')trackBtn.click()});
   }
   const oldOfficerSectionBtn=document.getElementById('officerSectionBtn');
-  if(oldOfficerSectionBtn)oldOfficerSectionBtn.addEventListener('click',()=>setTimeout(renderTools,50));
+  if(oldOfficerSectionBtn)oldOfficerSectionBtn.addEventListener('click',()=>setTimeout(window.renderOfficerTools,50));
   const oldVerify=document.getElementById('verifyOfficer');
-  if(oldVerify)oldVerify.addEventListener('click',()=>setTimeout(renderTools,80));
-  document.addEventListener('click',e=>{if(e.target.closest('[data-page="officer"]'))setTimeout(renderTools,50)});
-  setTimeout(renderTools,250);
+  if(oldVerify)oldVerify.addEventListener('click',()=>setTimeout(window.renderOfficerTools,80));
+  document.addEventListener('click',e=>{if(e.target.closest('[data-page="officer"]'))setTimeout(window.renderOfficerTools,50)});
+  setTimeout(window.renderOfficerTools,250);
 })();
   </script>
   <style>
@@ -9221,7 +9241,7 @@ body.officer-mode #emergencyNavBtn
       if(!rows.length){box.innerHTML='<p class="complaint-empty">No pickup requests yet.</p>';return;}
       box.innerHTML=rows.map(p=>'<div class="officer-row-card"><div class="oc-top"><b>'+esc(window.dsDate(p.scheduled_date))+'</b><span class="oc-meta">'+esc(p.address||'')+'</span></div>'
         +'<p class="oc-line">'+esc(p.waste_type||'')+'</p>'
-        +(p.photo_url?'<img alt="Pickup photo" src="'+esc(base+p.photo_url)+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px">':'')
+        +(p.photo_url?'<img alt="Pickup photo" src="'+esc(base+p.photo_url+'?size=list')+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px">':'')
         +(canDelete?'<button class="ds-btn ds-btn--secondary pickup-delete" data-pickup-id="'+esc(p.id)+'" style="min-height:32px;padding:4px 10px;font-size:12px;margin-left:auto" type="button">Delete</button>':'')+'</div>').join('');
     }catch(err){
       box.innerHTML='<p class="complaint-empty">'+esc(err.message||'Cannot load pickups.')+'</p>';
