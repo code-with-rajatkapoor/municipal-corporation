@@ -1163,6 +1163,30 @@ html[data-theme="dark"] body:before
 {
   display:none
 }
+/* A failed list keeps its place and offers a retry. */
+.ds-inline-error
+{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px;
+  padding:12px 14px;
+  border:1px solid rgba(255,107,107,.32);
+  border-radius:12px;
+  background:rgba(255,107,107,.07);
+  color:var(--ds-text)
+}
+.ds-inline-error p
+{
+  flex:1 1 160px;
+  margin:0;
+  font-size:13px;
+  color:var(--ds-muted)
+}
+.ds-inline-error .ds-btn
+{
+  flex:0 0 auto
+}
 /* --- Dark login screen. Only this screen uses the dark card yet. --- */
 .portal-wrapper.boot-login
 {
@@ -6620,6 +6644,17 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     if(cta)cta.addEventListener('click',()=>page('new'));
   }
   function message(el,text){if(el)el.innerHTML='<p class="complaint-empty">'+esc(text)+'</p>';}
+  // A list that fails must say so and offer a retry. It must not look empty.
+  function listError(el,text,retry){
+    if(!el)return;
+    el.innerHTML='<div class="ds-inline-error" role="alert"><p>'+esc(text)+'</p>'
+      +'<button class="ds-btn ds-btn--secondary" type="button">Try again</button></div>';
+    const btn=el.querySelector('button');
+    if(btn)btn.addEventListener('click',retry);
+  }
+  function statsUnknown(){
+    document.querySelectorAll('#home .citizen-overview-stats .counter').forEach(el=>{el.textContent='—';});
+  }
   function updateStats(list){
     const counters=document.querySelectorAll('#home .citizen-overview-stats .counter');
     if(counters.length<4)return;
@@ -6726,8 +6761,15 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       }
       updateStats(list);
     }catch(err){
-      message(mine,err.message);
-      message(recent,err.message);
+      const text=(err&&err.message)?err.message:'Cannot load complaints.';
+      statsUnknown();
+      const retry=()=>{
+        message(mine,'Loading…');
+        message(recent,'Loading…');
+        window.refreshCitizenComplaints();
+      };
+      listError(mine,'Cannot load your complaints. '+text,retry);
+      listError(recent,'Cannot load recent complaints. '+text,retry);
     }
   };
 
@@ -10268,7 +10310,14 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
       const text=(err&&err.message)?err.message:'Cannot load complaints.';
       ['officerComplaintList','adminComplaintList'].forEach(id=>{
         const box=document.getElementById(id);
-        if(box)box.innerHTML='<p class="complaint-empty">'+esc(text)+'</p>';
+        if(!box)return;
+        box.innerHTML='<div class="ds-inline-error" role="alert"><p>'+esc('Cannot load the list. '+text)+'</p>'
+          +'<button class="ds-btn ds-btn--secondary" type="button">Try again</button></div>';
+        const btn=box.querySelector('button');
+        if(btn)btn.addEventListener('click',()=>{
+          box.innerHTML='<p class="complaint-empty">Loading…</p>';
+          window.refreshOfficerAndAdmin();
+        });
       });
     }
   };
