@@ -12697,7 +12697,7 @@ body.ds-shell #userWardMap .ward-label
     const newPassword=document.getElementById('newPassword').value;
     const confirmPassword=document.getElementById('confirmNewPassword').value;
     if(!currentPassword){msg.className='ds-account-msg is-error';msg.textContent='Enter your current password.';return;}
-    if(newPassword.length<8){msg.className='ds-account-msg is-error';msg.textContent='Use at least 8 characters.';return;}
+    if(newPassword.length<8||!/[A-Za-z]/.test(newPassword)||!/[0-9]/.test(newPassword)){msg.className='ds-account-msg is-error';msg.textContent='Use a password with at least 8 characters, one letter and one number.';return;}
     if(newPassword!==confirmPassword){msg.className='ds-account-msg is-error';msg.textContent='The new passwords do not match.';return;}
     const btn=document.getElementById('passwordSaveBtn');
     btn.disabled=true;

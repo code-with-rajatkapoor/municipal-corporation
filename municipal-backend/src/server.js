@@ -191,14 +191,21 @@ function validate(schema) {
   };
 }
 
+// One rule for every new password: 8 characters, at least one letter and at
+// least one number. A login never uses this rule, so an older weak password
+// still works for the accounts that already have one.
+const PASSWORD_RULE = 'Use a password with at least 8 characters, one letter and one number.';
+const passwordSchema = z.string()
+  .min(8, PASSWORD_RULE)
+  .regex(/[A-Za-z]/, PASSWORD_RULE)
+  .regex(/[0-9]/, PASSWORD_RULE);
+
 // --- Validation schemas ---
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Name must be 2 to 60 letters and spaces.').max(60, 'Name must be 2 to 60 letters and spaces.')
     .regex(/^[A-Za-z ]+$/, 'Name must be 2 to 60 letters and spaces.'),
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
-  password: z.string().min(8, 'Use at least 8 characters.')
-    .regex(/[A-Za-z]/, 'Use at least one letter.')
-    .regex(/[0-9]/, 'Use at least one number.'),
+  password: passwordSchema,
   phone: z.string().trim().optional().refine((v) => !v || /^\d{10}$/.test(v), 'Phone must be exactly 10 digits.')
 });
 
@@ -219,9 +226,7 @@ const profileUpdateSchema = z.object({
 // The new password follows the same rules as registration.
 const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1, 'Enter your current password.'),
-  newPassword: z.string().min(8, 'Use at least 8 characters.')
-    .regex(/[A-Za-z]/, 'Use at least one letter.')
-    .regex(/[0-9]/, 'Use at least one number.'),
+  newPassword: passwordSchema,
   confirmPassword: z.string().min(1, 'Enter the new password again.')
 }).refine((d) => d.newPassword === d.confirmPassword, {
   message: 'The new passwords do not match.',
@@ -814,9 +819,7 @@ app.post('/api/admin/officers', requireAuth, requireRole('admin'), validate(z.ob
   name: z.string().trim().min(2, 'Name must be 2 to 60 letters and spaces.').max(60, 'Name must be 2 to 60 letters and spaces.')
     .regex(/^[A-Za-z ]+$/, 'Name must be 2 to 60 letters and spaces.'),
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
-  password: z.string().min(8, 'Use at least 8 characters.')
-    .regex(/[A-Za-z]/, 'Use at least one letter.')
-    .regex(/[0-9]/, 'Use at least one number.'),
+  password: passwordSchema,
   ward: z.string().trim().optional(),
   department: z.string().trim().optional()
 })), async (req, res, next) => {
@@ -838,9 +841,7 @@ app.post('/api/admin/officers', requireAuth, requireRole('admin'), validate(z.ob
 // An admin may reset the password of a citizen or an officer, by email.
 app.post('/api/admin/password-reset', requireAuth, requireRole('admin'), validate(z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
-  password: z.string().min(8, 'Use at least 8 characters.')
-    .regex(/[A-Za-z]/, 'Use at least one letter.')
-    .regex(/[0-9]/, 'Use at least one number.')
+  password: passwordSchema
 })), async (req, res, next) => {
   try {
     const user = await db.resetPasswordByEmail(req.body.email, req.body.password);
@@ -857,9 +858,7 @@ const officerUpdateSchema = z.object({
   ward: z.string().trim().optional(),
   department: z.string().trim().optional(),
   active: z.coerce.number().int().min(0).max(1).optional(),
-  password: z.string().min(8, 'Use at least 8 characters.')
-    .regex(/[A-Za-z]/, 'Use at least one letter.')
-    .regex(/[0-9]/, 'Use at least one number.').optional()
+  password: passwordSchema.optional()
 });
 
 app.patch('/api/admin/officers/:id', requireAuth, requireRole('admin'), validate(officerUpdateSchema), async (req, res, next) => {
@@ -918,10 +917,12 @@ app.use(async (err, req, res, next) => {
   }
 
   const statusCode = err.statusCode || err.status || 500;
-  res.status(statusCode).json({
-    ok: false,
-    error: err.message || 'Internal Server Error'
-  });
+  // A server fault never reaches the browser as a stack trace or a database
+  // message. The full error stays in the server log.
+  const shown = statusCode >= 500
+    ? 'Something went wrong on our side. Please try again.'
+    : (err.message || 'Internal Server Error');
+  res.status(statusCode).json({ ok: false, error: shown });
 });
 
 // ==========================================
