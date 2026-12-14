@@ -35,6 +35,31 @@ app.use(cors({
     return callback(null, false);
   }
 }));
+// Every answer carries these headers, so a browser cannot guess a file type,
+// frame the page, or send our address as a referrer. The page is one file with
+// inline script and style, so the policy allows inline code. No outside source
+// is allowed, because the page loads no outside script, font or image.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://municipal-corporation.onrender.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+].join('; ');
+
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('X-Frame-Options', 'DENY');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  next();
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
