@@ -2256,82 +2256,34 @@ body.ds-shell .status.resolved
        </form>
       </div>
       <div id="officerLoginPanel" style="display:none">
-       <div class="role-info">
-        <b>
-         Officer access
-        </b>
-        <span>
-         Officer details are required before the Officer Section and its features can be opened.
-        </span>
-       </div>
        <form id="officerLoginForm" novalidate="">
         <div class="input-group">
-         <label for="login-officer-id">
-          Officer ID
+         <label for="login-officer-email">
+          Email Address
          </label>
-         <input autocomplete="off" id="login-officer-id" placeholder="Example: OFF-2026-001"/>
-         <span class="help-text" id="login-officer-id-error">
+         <input autocomplete="username" id="login-officer-email" placeholder="Enter your official email" required="" type="email"/>
+         <span class="help-text" id="login-officer-email-error">
          </span>
         </div>
         <div class="input-group">
-         <label for="login-officer-name">
-          Officer Name
+         <label for="login-officer-password">
+          Password
          </label>
-         <input autocomplete="name" id="login-officer-name" placeholder="Enter full officer name"/>
-         <span class="help-text" id="login-officer-name-error">
-         </span>
-        </div>
-        <div class="input-group">
-         <label for="login-officer-designation">
-          Designation
-         </label>
-         <input autocomplete="organization-title" id="login-officer-designation" placeholder="Example: Municipal Officer"/>
-         <span class="help-text" id="login-officer-designation-error">
-         </span>
-        </div>
-        <div class="input-group">
-         <label for="login-officer-department">
-          Department / Office
-         </label>
-         <input autocomplete="organization" id="login-officer-department" placeholder="Example: Municipal Corporation"/>
-         <span class="help-text" id="login-officer-department-error">
-         </span>
-        </div>
-        <div class="input-group">
-         <label for="login-officer-location">
-          Municipal Location
-         </label>
-         <input id="login-officer-location" placeholder="Example: Kanpur Municipal Corporation"/>
-         <span class="help-text" id="login-officer-location-error">
-         </span>
-        </div>
-        <div class="input-group">
-         <label for="login-officer-mobile">
-          Mobile Number
-         </label>
-         <input autocomplete="tel" id="login-officer-mobile" inputmode="numeric" maxlength="10" placeholder="10-digit number" type="tel"/>
-         <span class="help-text" id="login-officer-mobile-error">
-         </span>
-        </div>
-        <div class="input-group full otp-group">
-         <label for="officerOtp">
-          OTP Verification
-         </label>
-         <div class="otp-row">
-          <input autocomplete="one-time-code" id="officerOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" type="text"/>
-          <button class="otp-btn" id="sendOfficerOtp" type="button">
-           Send OTP
-          </button>
+         <div class="password-wrapper">
+          <input autocomplete="current-password" id="login-officer-password" placeholder="Enter your password" required="" type="password"/>
+          <span aria-label="Show password" class="toggle-password" id="toggleOfficerPassword" role="button" tabindex="0" title="Toggle visibility">
+          </span>
          </div>
-         <span class="help-text" id="officerOtp-error">
-          
+         <span class="help-text" id="login-officer-password-error">
          </span>
+        </div>
+        <div class="error-badge" id="officerLoginError" role="alert">
         </div>
         <button class="submit-btn" type="submit">
-         🔐 Enter Officer Section
+         Sign In as Officer
         </button>
         <p class="login-note">
-         Officer login is a frontend demo for now. A live version should verify these details against the municipal backend.
+         Use the officer account that the municipal admin created for you.
         </p>
        </form>
       </div>
@@ -2464,7 +2416,7 @@ idInput.addEventListener('input',()=>{if(idSelect.value==='aadhar')idInput.value
 document.getElementById('mobile').addEventListener('input',e=>e.target.value=e.target.value.replace(/\D/g,'').slice(0,10));
 
 function attachToggle(toggleId,inputId){const toggle=document.getElementById(toggleId),input=document.getElementById(inputId);function flip(){const visible=input.type==='text';input.type=visible?'password':'text';toggle.classList.toggle('visible',!visible);toggle.setAttribute('aria-label',visible?'Show password':'Hide password')}toggle.addEventListener('click',flip);toggle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}})}
-attachToggle('togglePassword','password');attachToggle('toggleLogPassword','login-password');
+attachToggle('togglePassword','password');attachToggle('toggleLogPassword','login-password');attachToggle('toggleOfficerPassword','login-officer-password');
 
 function validId(type,value){if(type==='aadhar')return/^\d{12}$/.test(value);if(type==='pan')return/^[A-Z]{5}\d{4}[A-Z]$/.test(value);if(type==='driving-licence')return/^[A-Za-z0-9 -]{5,20}$/.test(value);return false}
 function passwordScore(v){let s=0;if(v.length>=6)s++;if(v.length>=10)s++;if(/[A-Z]/.test(v)&&/[a-z]/.test(v))s++;if(/\d/.test(v))s++;if(/[^A-Za-z0-9]/.test(v))s++;return Math.min(s,5)}
@@ -6062,30 +6014,48 @@ body:not(.officer-mode) #officerSectionBtn
   <script>
    // The citizen login handler in JavaScript 01 opens the app after a successful API login.
 
-// Separate Officer Login flow. Officer details are collected before any officer UI is opened.
+// Officer sign-in. The server checks the email and password, and only an
+// account with the officer role may open the Officer Section.
 const officerLoginForm=document.getElementById('officerLoginForm');
-officerLoginForm.addEventListener('submit',function(event){
+officerLoginForm.addEventListener('submit',async function(event){
  event.preventDefault();
- ['login-officer-id','login-officer-name','login-officer-designation','login-officer-department','login-officer-location'].forEach(id=>document.getElementById(id).classList.remove('invalid'));
- document.getElementById('loginError').style.display='none';
- const id=document.getElementById('login-officer-id').value.trim().toUpperCase();
- const name=document.getElementById('login-officer-name').value.trim();
- const designation=document.getElementById('login-officer-designation').value.trim();
- const department=document.getElementById('login-officer-department').value.trim();
- const location=document.getElementById('login-officer-location').value.trim();
+ const emailInput=document.getElementById('login-officer-email');
+ const passwordInput=document.getElementById('login-officer-password');
+ const box=document.getElementById('officerLoginError');
+ const email=emailInput.value.trim().toLowerCase();
+ const password=passwordInput.value;
+ setError('login-officer-email','');setError('login-officer-password','');
+ box.style.display='none';box.textContent='';
  let ok=true;
- const checks=[['login-officer-id',id,'Officer ID is required.'],['login-officer-name',name,'Officer Name is required.'],['login-officer-designation',designation,'Designation is required.'],['login-officer-department',department,'Department / Office is required.'],['login-officer-location',location,'Municipal Location is required.']];
- for(const [field,val,msg] of checks){if(!val){document.getElementById(field).classList.add('invalid');const e=document.getElementById(field+'-error');e.textContent=msg;ok=false;}else document.getElementById(field+'-error').textContent='';}
+ if(!email){setError('login-officer-email','Email is required.');ok=false}
+ else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setError('login-officer-email','Enter a valid email address.');ok=false}
+ if(!password){setError('login-officer-password','Password is required.');ok=false}
  if(!ok){document.querySelector('#officerLoginPanel .invalid')?.focus();return;}
- officerVerified=true;verifiedOfficerId=id;verifiedOfficerName=name;
- document.body.classList.add('officer-mode');
- document.getElementById('officerProfileId').textContent=id;
- document.getElementById('officerProfileName').textContent=name;
- document.getElementById('officerProfileLocation').textContent=location;
- document.getElementById('officerProfileAvatar').textContent=name.charAt(0).toUpperCase();
- document.getElementById('officerWelcome').textContent='Welcome, '+name+' • Officer ID: '+id+' • '+designation+' • '+department+' • Review complaints, update field work and analyse your assigned workload.';
- launchApp('officer');
- toast('Officer login successful. Officer features are now available.');
+ const btn=this.querySelector('.submit-btn');
+ const btnLabel=btn?btn.textContent:'';
+ if(btn){btn.disabled=true;btn.textContent='Signing in…';}
+ try{
+  const data=await municipalApi.request('/api/auth/login',{method:'POST',body:{email,password}});
+  const user=data.user||{};
+  // A citizen account is refused on this tab and the session is dropped.
+  if(user.role!=='officer'){
+   municipalApi.clearSession();
+   box.textContent='This is not an officer account. Use your officer email and password, or switch to the User Login tab.';
+   box.style.display='block';
+   return;
+  }
+  const parts=String(user.name||'').trim().split(/\s+/);
+  const first=parts[0]||'Officer',last=parts.slice(1).join(' ');
+  account={email,password,first,last,user:user};
+  municipalApi.setSession({...user,first,last},data.token);
+  launchApp('officer');
+  toast('Officer login successful.');
+ }catch(err){
+  box.textContent=(err&&err.message)||'Could not sign in. Please try again.';
+  box.style.display='block';
+ }finally{
+  if(btn){btn.disabled=false;btn.textContent=btnLabel;}
+ }
 });
 
 const userLoginTab=document.getElementById('userLoginTab'), officerLoginTab=document.getElementById('officerLoginTab');
@@ -6097,8 +6067,9 @@ userLoginTab.addEventListener('click',()=>{
 officerLoginTab.addEventListener('click',()=>{
  officerLoginTab.classList.add('active');userLoginTab.classList.remove('active');
  document.getElementById('userLoginPanel').style.display='none';document.getElementById('officerLoginPanel').style.display='block';
- document.getElementById('loginTitle').textContent='Officer Login';document.getElementById('loginSubtitle').textContent='Enter your municipal officer information to continue.';
- setTimeout(()=>document.getElementById('login-officer-id').focus(),80);
+ document.getElementById('officerLoginError').style.display='none';
+ document.getElementById('loginTitle').textContent='Officer Login';document.getElementById('loginSubtitle').textContent='Sign in with your municipal officer email and password.';
+ setTimeout(()=>document.getElementById('login-officer-email').focus(),80);
 });
 // The real role comes from the saved user. The login screen only knows two tabs.
 function currentRole(){
@@ -6118,6 +6089,16 @@ function launchApp(role='user'){
   document.body.classList.remove('admin-mode');
   document.getElementById('userName').textContent=(account.first+' '+account.last).trim()||'Officer';
   document.getElementById('userAvatar').textContent=(account.first||'O').charAt(0).toUpperCase();
+  // Fill the profile card from the real account, not the old demo check.
+  const staff=municipalApi.user()||{};
+  const staffName=staff.name||'Officer';
+  const staffId='OFF-'+String(staff.id||0).padStart(4,'0');
+  const staffPlace=staff.ward||'Municipal Corporation';
+  document.getElementById('officerProfileId').textContent=staffId;
+  document.getElementById('officerProfileName').textContent=staffName;
+  document.getElementById('officerProfileLocation').textContent=staffPlace;
+  document.getElementById('officerProfileAvatar').textContent=staffName.charAt(0).toUpperCase();
+  document.getElementById('officerWelcome').textContent='Welcome, '+staffName+' • '+staffId+' • '+staffPlace+' • Review complaints, update field work and analyse your assigned workload.';
   page('officer');
   if(typeof window.refreshOfficerAndAdmin==='function')setTimeout(window.refreshOfficerAndAdmin,50);
  }else if(realRole==='admin'){
@@ -8782,20 +8763,8 @@ body.officer-mode #emergencyNavBtn
     });
   }
   otpButton('sendRegistrationOtp','registrationOtp');
-  otpButton('sendOfficerOtp','officerOtp');
-  const officerMobile=byId('login-officer-mobile');
-  officerMobile?.addEventListener('input',()=>officerMobile.value=officerMobile.value.replace(/\D/g,'').slice(0,10));
   // The registration OTP check moved into the main submit handler, so a
   // half-filled form shows every inline error in one go.
-  const officerForm=byId('officerLoginForm');
-  officerForm?.addEventListener('submit',e=>{
-    const mobile=byId('login-officer-mobile')?.value.trim();
-    const otp=byId('officerOtp')?.value.trim();
-    let bad=false;
-    if(!/^\d{10}$/.test(mobile)){bad=true;const b=byId('login-officer-mobile-error');if(b){b.textContent='Enter exactly 10 digits.';b.classList.add('error')}}
-    if(otp!==DEMO_OTP){bad=true;const b=byId('officerOtp-error');if(b){b.textContent='Enter the valid 6-digit OTP. ';b.classList.add('error')}}
-    if(bad){e.preventDefault();e.stopImmediatePropagation();if(otp!==DEMO_OTP)byId('officerOtp')?.focus();}
-  },true);
   // Guard direct navigation to operational pages.
   const originalPage=window.page;
   if(typeof originalPage==='function'){
