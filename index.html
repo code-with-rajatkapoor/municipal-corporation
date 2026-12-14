@@ -10055,6 +10055,8 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     if(!token)return {ok:false};
     try{
       const res=await fetch(API_BASE+'/api/me',{headers:{Authorization:'Bearer '+token}});
+      // A server error means the API is not working, so say so instead of asking for a login.
+      if(res.status>=500)return {ok:false,network:true};
       // The server answered, so a bad or expired token means: show login.
       if(!res.ok){municipalApi.clearSession();return {ok:false};}
       const data=await res.json();
