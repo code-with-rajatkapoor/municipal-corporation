@@ -50,9 +50,13 @@ app.use('/api/auth/register', authLimiter);
 // ==========================================
 // 3. FILE UPLOAD CONFIGURATION (MULTER)
 // ==========================================
+// A fresh clone or a new host has no upload folder yet.
+const UPLOAD_DIR = path.join(__dirname, '../uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, '../uploads'));
+    cb(null, UPLOAD_DIR);
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
@@ -266,10 +270,10 @@ app.post('/api/auth/login', validate(loginSchema), async (req, res, next) => {
   }
 });
 
-app.get('/api/me', requireAuth, (req, res, next) => {
+app.get('/api/me', requireAuth, async (req, res, next) => {
   try {
     // Read the stored row so the profile can show the phone and join date.
-    const user = db.getUserById(req.user.id) || req.user;
+    const user = (await db.getUserById(req.user.id)) || req.user;
     res.status(200).json({ ok: true, user });
   } catch (err) {
     next(err);
@@ -371,13 +375,13 @@ app.get('/api/pickups', requireAuth, async (req, res, next) => {
 // --- Feedback on a resolved complaint ---
 app.post('/api/complaints/:id/feedback', requireAuth, validate(feedbackSchema), async (req, res, next) => {
   try {
-    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
+    const row = await db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     if (row.citizen_email !== req.user.email) return res.status(403).json({ ok: false, error: 'You can only rate your own complaint.' });
     if (row.status !== 'Resolved') return res.status(400).json({ ok: false, error: 'You can rate a complaint only after it is resolved.' });
     const { rating, comment } = req.body;
     try {
-      const feedback = db.addFeedback({ complaintId: row.id, citizenEmail: req.user.email, rating, comment });
+      const feedback = await db.addFeedback({ complaintId: row.id, citizenEmail: req.user.email, rating, comment });
       return res.status(201).json({ ok: true, feedback });
     } catch (err) {
       if (/UNIQUE constraint failed/i.test(err.message)) {
@@ -392,12 +396,12 @@ app.post('/api/complaints/:id/feedback', requireAuth, validate(feedbackSchema), 
 
 app.get('/api/complaints/:id/feedback', requireAuth, async (req, res, next) => {
   try {
-    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
+    const row = await db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     const isOwner = row.citizen_email === req.user.email;
     const isStaff = req.user.role === 'officer' || req.user.role === 'admin';
     if (!isOwner && !isStaff) return res.status(403).json({ ok: false, error: 'You do not have permission for this.' });
-    const feedback = db.getFeedback(row.id);
+    const feedback = await db.getFeedback(row.id);
     res.status(200).json({ ok: true, feedback });
   } catch (err) {
     next(err);
@@ -409,14 +413,14 @@ app.post('/api/corrections', requireAuth, validate(correctionSchema), async (req
   try {
     let complaintId = req.body.complaintId;
     if (!complaintId && req.body.complaintCode) {
-      const found = db.db.prepare('SELECT id FROM complaints WHERE complaint_code = ?').get(req.body.complaintCode);
+      const found = await db.db.prepare('SELECT id FROM complaints WHERE complaint_code = ?').get(req.body.complaintCode);
       complaintId = found ? found.id : null;
     }
     const message = req.body.message;
-    const row = complaintId ? db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(complaintId) : null;
+    const row = complaintId ? await db.db.prepare('SELECT * FROM complaints WHERE id = ?').get(complaintId) : null;
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     if (row.citizen_email !== req.user.email) return res.status(403).json({ ok: false, error: 'You can only correct your own complaint.' });
-    const correction = db.addCorrection({ complaintId, citizenEmail: req.user.email, message });
+    const correction = await db.addCorrection({ complaintId, citizenEmail: req.user.email, message });
     res.status(201).json({ ok: true, correction });
   } catch (err) {
     next(err);
@@ -426,7 +430,7 @@ app.post('/api/corrections', requireAuth, validate(correctionSchema), async (req
 app.get('/api/corrections', requireAuth, async (req, res, next) => {
   try {
     const all = req.user.role === 'admin';
-    const corrections = db.getCorrections({ citizenEmail: req.user.email, all });
+    const corrections = await db.getCorrections({ citizenEmail: req.user.email, all });
     res.status(200).json({ ok: true, corrections });
   } catch (err) {
     next(err);
@@ -436,7 +440,7 @@ app.get('/api/corrections', requireAuth, async (req, res, next) => {
 app.patch('/api/corrections/:id', requireAuth, requireRole('admin'), validate(correctionUpdateSchema), async (req, res, next) => {
   try {
     const { status, adminNote } = req.body;
-    const updated = db.updateCorrection(req.params.id, { status, adminNote });
+    const updated = await db.updateCorrection(req.params.id, { status, adminNote });
     if (!updated) return res.status(404).json({ ok: false, error: 'Correction not found.' });
     res.status(200).json({ ok: true, correction: updated });
   } catch (err) {
@@ -447,10 +451,10 @@ app.patch('/api/corrections/:id', requireAuth, requireRole('admin'), validate(co
 // --- Officer replies on a complaint ---
 app.post('/api/complaints/:id/replies', requireAuth, requireRole('officer', 'admin'), validate(replySchema), async (req, res, next) => {
   try {
-    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
+    const row = await db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     const { message } = req.body;
-    const reply = db.addReply({ complaintId: row.id, officerEmail: req.user.email, officerName: req.user.name, message });
+    const reply = await db.addReply({ complaintId: row.id, officerEmail: req.user.email, officerName: req.user.name, message });
     res.status(201).json({ ok: true, reply });
   } catch (err) {
     next(err);
@@ -459,12 +463,12 @@ app.post('/api/complaints/:id/replies', requireAuth, requireRole('officer', 'adm
 
 app.get('/api/complaints/:id/replies', requireAuth, async (req, res, next) => {
   try {
-    const row = db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
+    const row = await db.db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(req.params.id, req.params.id);
     if (!row) return res.status(404).json({ ok: false, error: 'Complaint not found.' });
     const isOwner = row.citizen_email === req.user.email;
     const isStaff = req.user.role === 'officer' || req.user.role === 'admin';
     if (!isOwner && !isStaff) return res.status(403).json({ ok: false, error: 'You do not have permission for this.' });
-    const replies = db.getReplies(row.id);
+    const replies = await db.getReplies(row.id);
     res.status(200).json({ ok: true, replies });
   } catch (err) {
     next(err);
@@ -484,7 +488,7 @@ app.get('/api/admin/stats', requireAuth, requireRole('admin'), async (req, res, 
 // --- Announcements (public read, admin write) ---
 app.get('/api/announcements', async (req, res, next) => {
   try {
-    const announcements = db.getAnnouncements();
+    const announcements = await db.getAnnouncements();
     res.status(200).json({ ok: true, announcements });
   } catch (err) {
     next(err);
@@ -494,7 +498,7 @@ app.get('/api/announcements', async (req, res, next) => {
 app.post('/api/announcements', requireAuth, requireRole('admin'), validate(announcementSchema), async (req, res, next) => {
   try {
     const { title, body, category } = req.body;
-    const announcement = db.createAnnouncement({ title, body, category, authorEmail: req.user.email });
+    const announcement = await db.createAnnouncement({ title, body, category, authorEmail: req.user.email });
     res.status(201).json({ ok: true, announcement });
   } catch (err) {
     next(err);
@@ -504,7 +508,7 @@ app.post('/api/announcements', requireAuth, requireRole('admin'), validate(annou
 app.patch('/api/announcements/:id', requireAuth, requireRole('admin'), validate(announcementUpdateSchema), async (req, res, next) => {
   try {
     const { title, body, category, active } = req.body;
-    const updated = db.updateAnnouncement(req.params.id, { title, body, category, active });
+    const updated = await db.updateAnnouncement(req.params.id, { title, body, category, active });
     if (!updated) return res.status(404).json({ ok: false, error: 'Announcement not found.' });
     res.status(200).json({ ok: true, announcement: updated });
   } catch (err) {
@@ -515,7 +519,7 @@ app.patch('/api/announcements/:id', requireAuth, requireRole('admin'), validate(
 // --- Admin: officer management ---
 app.get('/api/admin/officers', requireAuth, requireRole('admin'), async (req, res, next) => {
   try {
-    const officers = db.getOfficers();
+    const officers = await db.getOfficers();
     res.status(200).json({ ok: true, officers });
   } catch (err) {
     next(err);
@@ -548,7 +552,7 @@ app.patch('/api/admin/officers/:id', requireAuth, requireRole('admin'), async (r
   try {
     const { id } = req.params;
     const { ward, department, active } = req.body || {};
-    const updated = db.updateOfficer(id, { ward, department, active });
+    const updated = await db.updateOfficer(id, { ward, department, active });
     if (!updated) {
       return res.status(404).json({ ok: false, error: 'Officer not found.' });
     }
@@ -604,14 +608,17 @@ app.use(async (err, req, res, next) => {
 // ==========================================
 // 6. START SERVER
 // ==========================================
-db.bootstrapAdmin().then(() => {
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
-    console.log(`   Database: ${db.dbPath}`);
-    console.log(`   Max upload: ${MAX_UPLOAD_MB} MB`);
-    console.log(`   CORS origins: ${CORS_ORIGINS.length ? CORS_ORIGINS.join(', ') : 'any'}`);
+db.initDatabase()
+  .then(() => db.bootstrapAdmin())
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on http://localhost:${PORT}`);
+      console.log(`   Database: ${db.dbPath}`);
+      console.log(`   Max upload: ${MAX_UPLOAD_MB} MB`);
+      console.log(`   CORS origins: ${CORS_ORIGINS.length ? CORS_ORIGINS.join(', ') : 'any'}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Database startup failed:', err.message);
+    process.exit(1);
   });
-}).catch((err) => {
-  console.error('Admin bootstrap failed:', err.message);
-  process.exit(1);
-});
