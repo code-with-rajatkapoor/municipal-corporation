@@ -13810,4 +13810,23 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 {
   transform:translateY(0)
 }
+/* Phones: a finger needs at least 44px, or the tap misses. */
+@media(max-width:640px)
+{
+  button,[role="button"],.close,.ds-icon-btn,.icon-btn,.ai-close,.stars button
+  {
+    min-height:44px;
+    min-width:44px
+  }
+  .ds-drawer a,.ds-drawer button,.ds-bottomnav button,.ds-bottomnav a
+  {
+    min-height:44px;
+    display:flex;
+    align-items:center
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,textarea
+  {
+    min-height:44px
+  }
+}
   </style>
