@@ -4667,6 +4667,19 @@ body:not(.officer-mode) #officerSectionBtn
        </table>
       </div>
      </div>
+     <!-- Open correction requests from citizens. -->
+     <div class="ds-panel" id="adminCorrectionsCard">
+      <div class="ds-panel-head">
+       <h2>Corrections</h2>
+       <span class="ds-muted">Requests from citizens</span>
+      </div>
+      <div style="overflow-x:auto">
+       <table id="adminCorrectionsTable" style="width:100%;border-collapse:collapse">
+        <thead><tr><th>Code</th><th>Citizen</th><th>Message</th><th>Date</th><th>Note</th><th>Action</th></tr></thead>
+        <tbody id="adminCorrectionsBody"><tr><td colspan="6">Loading…</td></tr></tbody>
+       </table>
+      </div>
+     </div>
      <div class="ds-panel" id="adminListPanel">
       <div class="ds-panel-head">
        <h2>
@@ -5032,15 +5045,6 @@ body:not(.officer-mode) #officerSectionBtn
       </span>
      </div>
      <div id="newsAnnouncements" style="display:grid;gap:12px;margin-top:16px"></div>
-     <div class="ds-card" id="adminCorrectionsCard" style="margin-top:16px">
-      <h3>Corrections</h3>
-      <div style="overflow-x:auto">
-       <table id="adminCorrectionsTable" style="width:100%;border-collapse:collapse">
-        <thead><tr><th>Code</th><th>Citizen</th><th>Message</th><th>Date</th><th>Note</th><th>Action</th></tr></thead>
-        <tbody id="adminCorrectionsBody"><tr><td colspan="6">Loading…</td></tr></tbody>
-       </table>
-      </div>
-     </div>
     </section>
     <!-- ==================== 14. OFFICER SECTION ==================== -->
     <section class="page" id="officer">
@@ -6067,8 +6071,8 @@ function launchApp(role='user'){
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>t.classList.remove('show'),2800)}
 function page(name){
 // Real officer and admin accounts may open their own area without the demo check.
-if(name==='officer'&&!officerVerified&&currentRole()!=='officer'){officerModal.classList.add('open');return}
-if(name==='admin'&&!officerVerified&&currentRole()!=='admin'){toast('Officer login required.');officerModal.classList.add('open');return}
+if(name==='officer'&&!officerVerified&&currentRole()!=='officer'){if(officerModal)officerModal.classList.add('open');return}
+if(name==='admin'&&!officerVerified&&currentRole()!=='admin'){toast('Officer login required.');if(officerModal)officerModal.classList.add('open');return}
 if((officerVerified||currentRole()==='officer') && name==='complaints'){toast('Citizen complaint section is hidden in Officer mode.');return}
 document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));
 document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
@@ -6139,7 +6143,8 @@ document.getElementById('officerSectionBtn').addEventListener('click',()=>{
  if(window.municipalApi&&municipalApi.token()){toast('Staff only. Log in with an officer account to open this area.');return;}
  showLoginCard();document.getElementById('officerLoginTab').click();
 });
-document.getElementById('verifyOfficer').addEventListener('click',()=>{
+const verifyOfficerBtn=document.getElementById('verifyOfficer');
+if(verifyOfficerBtn)verifyOfficerBtn.addEventListener('click',()=>{
  const id=officerIdInput.value.trim().toUpperCase();
  const officerName=document.getElementById('officerNameInput').value.trim();
  if(!id){officerIdError.textContent='Please enter your Officer ID.';officerIdError.classList.add('show');officerIdInput.focus();return;}
@@ -6154,8 +6159,8 @@ document.getElementById('verifyOfficer').addEventListener('click',()=>{
  document.getElementById('officerProfileAvatar').textContent=officerName.charAt(0).toUpperCase();
  page('officer');toast('Officer login successful.');
 });
-officerIdInput.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('verifyOfficer').click()});
-document.getElementById('officerNameInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('verifyOfficer').click()});
+if(officerIdInput)officerIdInput.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('verifyOfficer').click()});
+if(officerNameInput)officerNameInput.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('verifyOfficer').click()});
 document.querySelector('[data-page="admin"]').addEventListener('click',()=>{page('admin');});
 document.getElementById('exitOfficer').addEventListener('click',()=>{
  officerVerified=false;verifiedOfficerId='';verifiedOfficerName='';document.body.classList.remove('officer-mode');document.getElementById('officerSectionBtn').textContent='👷 Officer Section';document.getElementById('adminNavBtn').style.display='none';document.getElementById('officerProfileId').textContent='Not verified';document.getElementById('officerProfileName').textContent='Municipal Officer';document.getElementById('officerProfileLocation').textContent='Kanpur Municipal Corporation';document.getElementById('officerProfileAvatar').textContent='O';page('home');toast('Exited Officer Section.');
@@ -9863,12 +9868,18 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
         const data=await window.municipalApi.request('/api/corrections');
         const body=document.getElementById('adminCorrectionsBody');
         if(body){
+          // fmtDateTime lives in another script, so format the date here.
+          const whenText=v=>{
+            if(!v)return '—';
+            const d=new Date(String(v).replace(' ','T')+'Z');
+            return isNaN(d.getTime())?String(v):d.toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+          };
           const rows=(data.corrections||[]).filter(c=>c.status==='Pending');
           if(!rows.length){body.innerHTML='<tr><td colspan="6">No open corrections.</td></tr>';}else{
-            body.innerHTML=rows.map(c=>'<tr data-id="'+esc(c.id)+'"><td>'+esc(c.complaint_id)+'</td><td>'+esc(c.citizen_email)+'</td><td>'+esc(c.message)+'</td><td>'+esc(fmtDateTime(c.created_at))+'</td><td><input aria-label="Correction note" class="corr-note" placeholder="note" style="width:100%"></td><td><button class="ds-btn ds-btn--secondary corr-approve" type="button">Approve</button> <button class="ds-btn ds-btn--ghost corr-reject" type="button">Reject</button></td></tr>').join('');
+            body.innerHTML=rows.map(c=>'<tr data-id="'+esc(c.id)+'"><td>'+esc(c.complaint_id)+'</td><td>'+esc(c.citizen_email)+'</td><td>'+esc(c.message)+'</td><td>'+esc(whenText(c.created_at))+'</td><td><input aria-label="Correction note" class="corr-note" placeholder="note" style="width:100%"></td><td><button class="ds-btn ds-btn--secondary corr-approve" type="button">Approve</button> <button class="ds-btn ds-btn--ghost corr-reject" type="button">Reject</button></td></tr>').join('');
           }
         }
-      }catch(e){}
+      }catch(e){console.error('Corrections list failed:',e);}
     }catch(err){
       const text=(err&&err.message)?err.message:'Cannot load complaints.';
       ['officerComplaintList','adminComplaintList'].forEach(id=>{
@@ -9926,7 +9937,8 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-page="officer"],[data-page="admin"],#adminNavBtn')) setTimeout(window.refreshOfficerAndAdmin,150);
   });
-  document.getElementById('verifyOfficer').addEventListener('click',()=>setTimeout(window.refreshOfficerAndAdmin,250));
+  const verifyBtn=document.getElementById('verifyOfficer');
+  if(verifyBtn)verifyBtn.addEventListener('click',()=>setTimeout(window.refreshOfficerAndAdmin,250));
   window.addEventListener('officer-dashboard-sync',()=>setTimeout(window.refreshOfficerAndAdmin,60));
   setTimeout(window.refreshOfficerAndAdmin,600);
   (function(){
@@ -10092,7 +10104,8 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
       return;
     }
     if(window.municipalApi&&municipalApi.token()){toast('Staff only. Log in with an officer account to open this area.');return;}
-    document.getElementById('officerLoginModal').classList.add('open');
+    const loginModal=document.getElementById('officerLoginModal');
+    if(loginModal)loginModal.classList.add('open');
   });
   // The floating helpers are hidden in the dark shell, so help lives here.
   document.getElementById('dsDrawerHelp').addEventListener('click',e=>{
