@@ -755,10 +755,6 @@ body:not(.officer-mode) #adminNavBtn
 {
   margin-top:0
 }
-.news-nav-spacer
-{
-  display:none
-}
 #officerMunicipalUpdatesLegacy
 {
   display:none!important
@@ -1040,31 +1036,6 @@ html[data-theme="dark"] body:before
   color:var(--ds-muted);
   font-size:13px;
   font-weight:700
-}
-.ds-badge
-{
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  padding:4px 10px;
-  border-radius:999px;
-  font-size:12px;
-  font-weight:800
-}
-.ds-badge--pending
-{
-  background:rgba(251,191,36,.14);
-  color:var(--ds-warn)
-}
-.ds-badge--progress
-{
-  background:rgba(96,165,250,.14);
-  color:var(--ds-info)
-}
-.ds-badge--resolved
-{
-  background:rgba(163,230,53,.14);
-  color:var(--ds-success)
 }
 .ds-stat
 {
@@ -2868,11 +2839,6 @@ body:not(.officer-mode) #officerSectionBtn
   background:#e8f8f0;
   color:#14734f
 }
-.live-list
-{
-  display:grid;
-  gap:9px
-}
 .live-row
 {
   display:flex;
@@ -3099,14 +3065,6 @@ body:not(.officer-mode) #officerSectionBtn
   grid-template-columns:1fr 1fr;
   gap:16px
 }
-.bar-chart
-{
-  height:210px;
-  display:flex;
-  align-items:end;
-  gap:12px;
-  padding:20px 10px
-}
 .bar
 {
   flex:1;
@@ -3300,14 +3258,6 @@ body:not(.officer-mode) #officerSectionBtn
 .dark .table td,.dark .table th
 {
   border-color:#2b4b5e
-}
-.lang-hi .en
-{
-  display:none
-}
-.lang-hi .hi
-{
-  display:inline
 }
 .hi
 {
@@ -6766,72 +6716,12 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   display:grid;
   gap:8px
 }
-.call-number
-{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  padding:10px 11px;
-  background:#f7fbfe;
-  border:1px solid #dce8f1;
-  border-radius:10px
-}
-.call-number span
-{
-  font-size:10px;
-  color:#718596
-}
-.call-number b
-{
-  display:block;
-  font-size:12px;
-  color:#17324d
-}
-.call-btn
-{
-  flex:0 0 auto;
-  text-decoration:none;
-  background:#eaf7f0;
-  color:#14734f;
-  border:1px solid #cce9d9;
-  border-radius:9px;
-  padding:8px 10px;
-  font-size:10px;
-  font-weight:900
-}
-.demo-phone-note
-{
-  font-size:9px!important;
-  color:#9a7b3a!important;
-  background:#fff8e7;
-  border:1px solid #f1ddb0;
-  padding:7px 8px;
-  border-radius:8px;
-  margin-top:9px!important
-}
 @media(max-width:900px)
 {
   .officer-tools-grid
   {
     grid-template-columns:1fr
   }
-}
-.user-helpline-card
-{
-  margin-top:16px
-}
-.user-helpline-card h3
-{
-  font-size:15px;
-  margin-bottom:5px
-}
-.user-helpline-intro
-{
-  font-size:11px;
-  color:#7b8e9b;
-  line-height:1.5;
-  margin-bottom:12px
 }
   </style>
   <!-- JavaScript 04 — Officer tools, complaint management and dashboard sync -->
@@ -7686,9 +7576,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
 })();
   </script>
   <style>
-   /* Ward, emergency, safety and persistent officer operations */
-.ward-user-banner
-{
+   /* Ward, emergency{
   display:flex;
   justify-content:space-between;
   align-items:center;
@@ -7737,118 +7625,18 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   font-weight:900;
   color:#36566b;
   z-index:2
-}
-.ward-condition-grid
-{
-  display:grid;
-  grid-template-columns:repeat(4,1fr);
-  gap:8px;
-  margin-top:10px
-}
-.ward-condition-grid>div
-{
-  padding:10px;
-  border:1px solid #e0ebf1;
-  border-radius:10px;
-  background:#f9fcfe
-}
-.ward-condition-grid b
-{
-  display:block;
-  font-size:10px
-}
-.ward-condition-grid span
-{
-  display:block;
-  font-size:8px;
-  color:#778c9a;
-  margin-top:3px
-}
-.ward-officer-card
-{
-  display:flex;
-  gap:12px;
-  align-items:center;
-  padding:14px;
-  border:1px solid #dce8f1;
-  background:#f8fbfe;
-  border-radius:13px
-}
-.ward-officer-avatar
-{
-  width:48px;
-  height:48px;
-  border-radius:50%;
-  display:grid;
-  place-items:center;
-  background:#0b67b2;
-  color:#fff;
-  font-weight:900
-}
-.ward-officer-card b
-{
-  display:block;
-  font-size:13px
-}
-.ward-officer-card span
-{
-  display:block;
-  color:#718596;
-  font-size:9px;
-  margin-top:4px
-}
-.officer-contact-actions
-{
-  display:flex;
-  gap:8px;
-  flex-wrap:wrap;
-  margin-top:12px
-}
-.officer-contact-actions a,.officer-contact-actions button
-{
-  border:1px solid #cfe1ee;
-  background:#fff;
-  color:#0b67b2;
-  border-radius:9px;
-  padding:8px 10px;
-  text-decoration:none;
-  font-size:9px;
-  font-weight:850;
-  cursor:pointer
-}
-.ward-condition-summary
-{
-  margin-top:14px;
-  padding:12px;
-  border-radius:11px;
-  background:#fff8e7;
-  border:1px solid #f1ddb0
-}
-.ward-condition-summary p
-{
-  font-size:9px;
-  color:#7c6b3b;
-  line-height:1.5;
-  margin:5px 0
-}
-.condition-bar,.condition-meter
+}.condition-meter
 {
   height:7px;
   background:#e7edf1;
   border-radius:999px;
   overflow:hidden
-}
-.condition-bar span,.condition-meter span
+}.condition-meter span
 {
   display:block;
   height:100%;
   background:linear-gradient(90deg,#18a56a,#f59e0b,#d64545);
   border-radius:999px
-}
-.ward-condition-summary small
-{
-  font-size:8px;
-  color:#8a9aa6
 }
 .safety-grid
 {
@@ -7880,10 +7668,6 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   color:#4f6678;
   font-size:10px;
   line-height:1.8
-}
-.safety-checklist
-{
-  margin-top:16px
 }
 .check-grid
 {
@@ -8134,10 +7918,6 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   {
     grid-template-columns:1fr 1fr
   }
-  .ward-condition-grid
-  {
-    grid-template-columns:1fr 1fr
-  }
   .officer-ward-grid
   {
     grid-template-columns:1fr
@@ -8152,11 +7932,6 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   .check-grid
   {
     grid-template-columns:1fr
-  }
-  .ward-user-banner
-  {
-    align-items:flex-start;
-    flex-direction:column
   }
   .emergency-row
   {
@@ -9281,12 +9056,6 @@ function officerComplaintView(type){
   font-weight:850;
   cursor:pointer
 }
-.file-note
-{
-  font-size:10px;
-  color:#8293a0;
-  margin-top:5px
-}
 .duplicate-warning
 {
   display:none;
@@ -9339,44 +9108,6 @@ function officerComplaintView(type){
   font-size:11px;
   color:#8194a2;
   margin-top:4px
-}
-.profile-avatar-wrap
-{
-  position:relative;
-  width:86px;
-  height:86px;
-  flex:0 0 86px
-}
-.profile-avatar-img,.profile-avatar-fallback
-{
-  width:86px;
-  height:86px;
-  border-radius:50%;
-  object-fit:cover
-}
-.profile-avatar-fallback
-{
-  display:grid;
-  place-items:center;
-  background:#0b67b2;
-  color:#fff;
-  font-size:30px;
-  font-weight:900
-}
-.photo-upload
-{
-  position:absolute;
-  bottom:-5px;
-  left:8px;
-  background:#fff;
-  border:1px solid #dce8f1;
-  border-radius:999px;
-  padding:5px 8px;
-  font-size:9px;
-  font-weight:850;
-  color:#0b67b2;
-  cursor:pointer;
-  box-shadow:0 5px 12px rgba(30,73,104,.12)
 }
 .edit-complaint-btn
 {
@@ -9466,17 +9197,6 @@ function officerComplaintView(type){
   font-size:9px;
   margin-top:10px;
   line-height:1.4
-}
-.email-status
-{
-  margin-top:10px;
-  padding:10px 12px;
-  border-radius:10px;
-  background:#edf9f3;
-  border:1px solid #c5ead8;
-  color:#15865c;
-  font-size:11px;
-  font-weight:750
 }
 @media(max-width:760px)
 {
@@ -9638,22 +9358,6 @@ function officerComplaintView(type){
 .officer-nav-btn:hover
 {
   background:#eaf5fc!important
-}
-.officer-login-card
-{
-  max-width:520px
-}
-.officer-login-card .field input
-{
-  height:47px
-}
-.officer-login-card .error-badge
-{
-  display:none
-}
-.officer-login-card .error-badge.show
-{
-  display:block
 }
 /* Requested user/officer separation + interactive field operations */
 body:not(.officer-mode) #home .citizen-overview-stats
@@ -9888,7 +9592,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     transform:none
   }
 }
-.quick button,.primary,.nav button,.icon-btn,.login-role,.call-btn,.edit-complaint-btn,.track-btn,.feedback-btn
+.quick button,.primary,.nav button,.icon-btn,.login-role,.edit-complaint-btn,.track-btn,.feedback-btn
 {
   transition:transform .16s ease,box-shadow .16s ease,background .16s ease
 }
@@ -9909,14 +9613,6 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
 }
 </style>
   <style>
-   /* Officer and admin live complaint rows */
-   .officer-complaint-row .officer-evidence-count
-   {
-     display:block;
-     color:#8293a0;
-     font-size:10px;
-     margin-top:3px
-   }
    .officer-open-complaint
    {
      min-height:40px;
@@ -9936,19 +9632,6 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
    }
    @media(max-width:560px)
    {
-     .officer-complaint-row
-     {
-       flex-wrap:wrap
-     }
-     .officer-complaint-row main
-     {
-       flex:1 1 150px
-     }
-     .officer-complaint-row .officer-open-complaint
-     {
-       margin-left:auto;
-       min-height:44px
-     }
      #ocStatus
      {
        min-height:44px
@@ -11044,44 +10727,6 @@ body.ds-shell #userWardMap .ward-label
   font-size:14px;
   line-height:1.55
 }
-.ds-news-more[hidden]
-{
-  display:none
-}
-.ds-news-actions
-{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:10px
-}
-.ds-news-toggle
-{
-  min-height:44px;
-  padding:0 14px;
-  border:0;
-  border-radius:var(--ds-radius-sm);
-  background:transparent;
-  color:var(--ds-primary);
-  font-family:inherit;
-  font-size:13px;
-  font-weight:800;
-  cursor:pointer
-}
-.ds-news-toggle:hover
-{
-  text-decoration:underline
-}
-.ds-news-source
-{
-  color:var(--ds-muted);
-  font-size:12px;
-  text-decoration:none
-}
-.ds-news-source:hover
-{
-  color:var(--ds-primary)
-}
 @media(min-width:901px)
 {
   .ds-news
@@ -11381,10 +11026,6 @@ body.ds-shell #userWardMap .ward-label
     grid-template-columns:repeat(4,1fr)
   }
 }
-
-
-
-
 /* ============ TRACK WINDOW (DARK) ============ */
 #trackModal
 {
@@ -11602,9 +11243,6 @@ body.ds-shell #userWardMap .ward-label
   font-size:22px;
   cursor:pointer
 }
-
-
-
   </style>
   <!-- JavaScript 14 — Three step complaint wizard -->
   <script>
@@ -12525,45 +12163,6 @@ body.ds-shell #userWardMap .ward-label
   color:var(--ds-muted);
   font-size:10px
 }
-.an-scroll
-{
-  overflow-x:auto
-}
-.an-table
-{
-  width:100%;
-  min-width:320px;
-  border-collapse:collapse
-}
-.an-table th,
-.an-table td
-{
-  text-align:left;
-  padding:10px 12px;
-  border-bottom:1px solid var(--ds-border);
-  font-size:12px;
-  white-space:nowrap
-}
-.an-table th
-{
-  background:var(--ds-raised);
-  color:var(--ds-muted);
-  font-size:10px;
-  text-transform:uppercase;
-  letter-spacing:.05em
-}
-.an-table td
-{
-  color:var(--ds-text)
-}
-.an-table td:first-child
-{
-  color:var(--ds-muted)
-}
-.an-table tr:last-child td
-{
-  border-bottom:0
-}
 @media(min-width:901px)
 {
   .an-grid
@@ -13110,53 +12709,6 @@ body.ds-shell #userWardMap .ward-label
 {
   background:var(--ds-raised);
   color:var(--ds-muted)
-}
-/* Officer complaint rows: one card per complaint. */
-#officerComplaintList .officer-complaint-row
-{
-  display:flex;
-  align-items:center;
-  gap:12px;
-  padding:12px;
-  margin-bottom:8px;
-  border:1px solid var(--ds-border);
-  border-radius:var(--ds-radius-sm);
-  background:var(--ds-raised)
-}
-#officerComplaintList .officer-complaint-row .cicon
-{
-  display:grid;
-  place-items:center;
-  width:40px;
-  height:40px;
-  flex:none;
-  border-radius:10px;
-  background:var(--ds-primary-soft)
-}
-#officerComplaintList .officer-complaint-row main
-{
-  flex:1;
-  min-width:0
-}
-#officerComplaintList .officer-complaint-row main b
-{
-  display:block;
-  color:var(--ds-text);
-  font-size:13px
-}
-#officerComplaintList .officer-complaint-row main span
-{
-  display:block;
-  color:var(--ds-muted);
-  font-size:11px;
-  line-height:1.5;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap
-}
-#officerComplaintList .officer-evidence-count
-{
-  color:var(--ds-faint)!important
 }
 #officerComplaintList .status,
 #officer .status
