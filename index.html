@@ -8767,7 +8767,7 @@ body.officer-mode #emergencyNavBtn
     const bodyText=document.getElementById('announcementBody').value.trim();
     const category=document.getElementById('announcementCategory').value;
     try{
-      await window.municipalApi.request('/api/announcements',{method:'POST',body:JSON.stringify({title,body:bodyText,category})});
+      await window.municipalApi.request('/api/announcements',{method:'POST',body:{title,body:bodyText,category}});
       form.reset();
       await load();
     }catch(err){
@@ -8778,7 +8778,7 @@ body.officer-mode #emergencyNavBtn
     const btn=e.target.closest('.ann-hide');
     if(!btn)return;
     try{
-      await window.municipalApi.request('/api/announcements/'+encodeURIComponent(btn.dataset.id),{method:'PATCH',body:JSON.stringify({active:0})});
+      await window.municipalApi.request('/api/announcements/'+encodeURIComponent(btn.dataset.id),{method:'PATCH',body:{active:0}});
       await load();
     }catch(err){
       if(typeof toast==='function')toast(err&&err.message?err.message:'Cannot hide.');
