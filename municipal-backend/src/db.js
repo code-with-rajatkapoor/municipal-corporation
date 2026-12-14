@@ -425,6 +425,83 @@ async function getComplaints({ email, role, status, ward } = {}) {
   return Promise.all(rows.map(publicComplaint));
 }
 
+// A complaint has no title of its own. The first line of the description works
+// as one and stays short enough for a table row.
+function complaintTitle(description) {
+  const line = String(description || '').split(/\r?\n/)[0].trim();
+  if (!line) return 'Complaint';
+  return line.length > 80 ? line.slice(0, 77) + '...' : line;
+}
+
+// Build the WHERE part once, so the admin list and the CSV use the same rows.
+function adminComplaintWhere({ q, status, ward, category, from, to }) {
+  const clauses = [];
+  const params = [];
+  if (status) { clauses.push('c.status = ?'); params.push(status); }
+  if (ward) { clauses.push('c.ward = ?'); params.push(ward); }
+  if (category) { clauses.push('c.category = ?'); params.push(category); }
+  if (from) { clauses.push('date(c.created_at) >= ?'); params.push(from); }
+  if (to) { clauses.push('date(c.created_at) <= ?'); params.push(to); }
+  if (q) {
+    // Escape % and _ so a search for "50%" does not match every row.
+    const like = '%' + String(q).replace(/[\\%_]/g, (m) => '\\' + m) + '%';
+    clauses.push("(c.complaint_code LIKE ? ESCAPE '\\' OR c.description LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\')");
+    params.push(like, like, like);
+  }
+  return { where: clauses.length ? 'WHERE ' + clauses.join(' AND ') : '', params };
+}
+
+// Admin complaint list: search, filters and one page at a time.
+// total counts the matches; allTotal counts every complaint in the table.
+async function adminComplaints(filters = {}) {
+  const { where, params } = adminComplaintWhere(filters);
+  const totalRow = await get(
+    'SELECT COUNT(*) AS count FROM complaints c LEFT JOIN users u ON u.email = c.citizen_email ' + where,
+    params
+  );
+  const allRow = await get('SELECT COUNT(*) AS count FROM complaints');
+  const limit = Number(filters.limit) > 0 ? Number(filters.limit) : 20;
+  const offset = Number(filters.offset) > 0 ? Number(filters.offset) : 0;
+
+  const rows = await all(`
+    SELECT c.*, u.name AS citizen_name, u.phone AS citizen_phone,
+      COALESCE((SELECT MAX(h.created_at) FROM complaint_status_history h WHERE h.complaint_id = c.id), c.created_at) AS last_update
+    FROM complaints c
+    LEFT JOIN users u ON u.email = c.citizen_email
+    ${where}
+    ORDER BY c.created_at DESC, c.id DESC
+    LIMIT ? OFFSET ?
+  `, params.concat([limit, offset]));
+
+  const withHistory = filters.history !== false;
+  const complaints = [];
+  for (const row of rows) {
+    let item;
+    if (withHistory) {
+      item = await publicComplaint(row);
+    } else {
+      // The CSV needs no history, so skip one query per row.
+      let urls = [];
+      try {
+        const parsed = JSON.parse(row.evidence_urls || '[]');
+        if (Array.isArray(parsed)) urls = parsed.filter(Boolean);
+      } catch (err) {
+        urls = [];
+      }
+      const { evidence_urls, ...rest } = row;
+      item = { ...rest, evidence_url: urls[0] || row.evidence_url || null };
+    }
+    item.title = complaintTitle(row.description);
+    complaints.push(item);
+  }
+
+  return {
+    complaints,
+    total: Number(totalRow ? totalRow.count : 0),
+    allTotal: Number(allRow ? allRow.count : 0)
+  };
+}
+
 async function updateComplaintStatus({ id, status, officerResponse, officerId, officerName }) {
   const before = await get('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?', [id, id]);
   if (!before) return null;
@@ -635,6 +712,8 @@ module.exports = {
   resetOfficerPassword,
   createComplaint,
   getComplaints,
+  adminComplaints,
+  complaintTitle,
   updateComplaintStatus,
   schedulePickup,
   getPickups,
