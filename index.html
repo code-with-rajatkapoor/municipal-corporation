@@ -2377,11 +2377,16 @@ window.municipalApi={
 const DS_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function dsDateObject(v){
   if(v===undefined||v===null||v==='')return null;
-  const text=String(v);
+  const text=String(v).trim();
   let d;
   if(text.includes('T'))d=new Date(text);
   else if(text.includes(':'))d=new Date(text.replace(' ','T')+'Z');
   else d=new Date(text+'T00:00:00');
+  // A pickup date looks like "2026-12-22 09:00 – 11:00". Use the day part.
+  if(isNaN(d.getTime())){
+    const day=text.slice(0,10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(day))d=new Date(day+'T00:00:00');
+  }
   return isNaN(d.getTime())?null:d;
 }
 window.dsDate=function(v){
@@ -11924,7 +11929,7 @@ body.ds-shell #userWardMap .ward-label
     const user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
     try{
       const fd=new FormData();
-      fd.append('address',address.value.trim()+(notes.value.trim()?' — '+notes.value.trim():''));
+      fd.append('address',address.value.trim());
       fd.append('wasteType',notes.value.trim()||'General waste');
       fd.append('scheduledDate',date.value+' '+slot.value);
       if(user&&user.email)fd.append('citizenEmail',user.email);
@@ -12421,15 +12426,16 @@ body.ds-shell #userWardMap .ward-label
     if(el)el.innerHTML='<div class="ds-empty"><div class="ds-empty-icon">📊</div><p>'+text+'</p></div>';
   }
   function statusOf(c){return String(c.status||'Pending').toLowerCase();}
-  function monthKey(d){return d.getFullYear()+'-'+d.getMonth();}
+  // Months use UTC, the same clock as the dates in the rows.
+  function monthKey(d){return d.getUTCFullYear()+'-'+d.getUTCMonth();}
 
   // Last six months, oldest first, so the chart never asks for future data.
   function monthBuckets(){
     const out=[];
     const now=new Date();
     for(let i=5;i>=0;i--){
-      const d=new Date(now.getFullYear(),now.getMonth()-i,1);
-      out.push({label:MONTHS[d.getMonth()],received:0,resolved:0});
+      const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1));
+      out.push({label:MONTHS[d.getUTCMonth()],received:0,resolved:0});
     }
     return out;
   }
@@ -12439,14 +12445,12 @@ body.ds-shell #userWardMap .ward-label
     const index={};
     const now=new Date();
     for(let i=5;i>=0;i--){
-      const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+      const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1));
       index[monthKey(d)]=5-i;
     }
     list.forEach(c=>{
-      const raw=c.created_at;
-      if(!raw)return;
-      const d=new Date(String(raw).includes('T')?raw:String(raw).replace(' ','T')+'Z');
-      if(isNaN(d.getTime()))return;
+      const d=dsDateObject(c.created_at);
+      if(!d)return;
       const slot=index[monthKey(d)];
       if(slot===undefined)return;
       buckets[slot].received+=1;
