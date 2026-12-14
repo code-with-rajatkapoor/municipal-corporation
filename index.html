@@ -4457,6 +4457,30 @@ body:not(.officer-mode) #officerSectionBtn
         0
        </b>
       </div>
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         Rejected
+        </span>
+        <i class="ds-dot">
+        </i>
+       </div>
+       <b class="ds-num" id="anRejected">
+        0
+       </b>
+      </div>
+      <div class="ds-stat">
+       <div class="ds-stat-top">
+        <span>
+         Avg. resolve time
+        </span>
+        <i class="ds-dot resolved">
+        </i>
+       </div>
+       <b class="ds-num" id="anAvgResolve" style="font-size:18px">
+        —
+       </b>
+      </div>
      </div>
      <div class="an-grid">
       <div class="ds-panel">
@@ -4523,29 +4547,31 @@ body:not(.officer-mode) #officerSectionBtn
          Ward workload
         </h2>
        </div>
-       <div class="an-scroll">
-        <table class="an-table" id="anWards">
-         <thead>
-          <tr>
-           <th>
-            Ward
-           </th>
-           <th>
-            Open
-           </th>
-           <th>
-            Resolved
-           </th>
-          </tr>
-         </thead>
-         <tbody>
-          <tr>
-           <td colspan="3">
-            Loading…
-           </td>
-          </tr>
-         </tbody>
-        </table>
+       <div id="anWards">
+        <div class="ds-skeleton" role="status" aria-label="Loading chart">
+         <span>
+         </span>
+         <span>
+         </span>
+        </div>
+       </div>
+      </div>
+      <div class="ds-panel">
+       <div class="ds-panel-head">
+        <h2>
+         Last 7 days
+        </h2>
+        <span class="ds-muted">
+         Complaints created
+        </span>
+       </div>
+       <div id="anLast7">
+        <div class="ds-skeleton" role="status" aria-label="Loading chart">
+         <span>
+         </span>
+         <span>
+         </span>
+        </div>
        </div>
       </div>
      </div>
@@ -12388,6 +12414,56 @@ body.ds-shell #userWardMap .ward-label
   border-radius:99px;
   background:var(--ds-primary)
 }
+.an-bar-row
+{
+  display:flex;
+  align-items:center;
+  gap:8px
+}
+.an-bar-count
+{
+  color:var(--ds-text);
+  font-size:12px;
+  font-weight:700;
+  min-width:20px;
+  text-align:right
+}
+.an-last7-row
+{
+  display:flex;
+  align-items:flex-end;
+  gap:8px;
+  height:90px;
+  padding-top:6px
+}
+.an-last7-col
+{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  gap:2px;
+  height:100%;
+  min-width:0
+}
+.an-last7-bar
+{
+  width:100%;
+  min-height:2px;
+  border-radius:4px 4px 2px 2px;
+  background:var(--ds-primary)
+}
+.an-last7-col small
+{
+  color:var(--ds-faint);
+  font-size:10px
+}
+.an-last7-n
+{
+  color:var(--ds-muted);
+  font-size:10px
+}
 .an-scroll
 {
   overflow-x:auto
@@ -12502,58 +12578,86 @@ body.ds-shell #userWardMap .ward-label
       +'<p><b>'+resolved+'</b> of <b>'+list.length+'</b> complaints are resolved</p></div>';
   }
 
-  function renderCats(list){
-    const box=document.getElementById('anCats');
+  // Render a bar list from a {name: count} object. Count is shown at the end of each bar.
+  function renderBars(box, counts, emptyMsg){
     if(!box)return;
-    if(!list.length){empty(box,'No complaints yet, so there is no split.');return;}
-    const counts={};
-    list.forEach(c=>{const k=c.category||'Other';counts[k]=(counts[k]||0)+1;});
-    const rows=Object.keys(counts).map(k=>({name:k,count:counts[k]})).sort((a,b)=>b.count-a.count).slice(0,6);
-    const top=rows[0].count;
-    box.innerHTML='<ul class="an-list">'+rows.map(r=>{
-      const share=Math.round(r.count/list.length*100);
-      return '<li><div class="an-list-top"><b>'+esc(r.name)+'</b><span>'+r.count+' · '+share+'%</span></div>'
-        +'<div class="an-track"><i style="width:'+Math.round(r.count/top*100)+'%"></i></div></li>';
+    const entries=Object.keys(counts||{}).map(k=>({name:k,count:Number(counts[k])||0})).sort((a,b)=>b.count-a.count);
+    if(!entries.length || entries.every(e=>e.count===0)){empty(box,emptyMsg||'No complaints yet.');return;}
+    const top=Math.max(1,...entries.map(e=>e.count));
+    box.innerHTML='<ul class="an-list">'+entries.map(r=>{
+      const pct=Math.round(r.count/top*100);
+      return '<li><div class="an-list-top"><b>'+esc(r.name)+'</b></div>'
+        +'<div class="an-bar-row"><div class="an-track"><i style="width:'+pct+'%"></i></div><span class="an-bar-count">'+r.count+'</span></div></li>';
     }).join('')+'</ul>';
   }
 
-  function renderWards(list){
-    const body=document.querySelector('#anWards tbody');
-    if(!body)return;
-    if(!list.length){
-      body.innerHTML='<tr><td colspan="3">No complaints yet.</td></tr>';
-      return;
-    }
-    const map={};
-    list.forEach(c=>{
-      const w=c.ward||'Not given';
-      map[w]=map[w]||{open:0,resolved:0};
-      if(statusOf(c)==='resolved')map[w].resolved+=1;else map[w].open+=1;
-    });
-    const rows=Object.keys(map).map(w=>({ward:w,...map[w],total:map[w].open+map[w].resolved})).sort((a,b)=>b.total-a.total).slice(0,8);
-    body.innerHTML=rows.map(r=>'<tr><td>'+esc(r.ward)+'</td><td>'+r.open+'</td><td>'+r.resolved+'</td></tr>').join('');
+  function renderCatsFromStats(byCategory){
+    renderBars(document.getElementById('anCats'), byCategory, 'No complaints yet.');
   }
 
-  function render(list){
-    set('anTotal',list.length);
-    set('anPending',list.filter(c=>statusOf(c)==='pending').length);
-    set('anProgress',list.filter(c=>statusOf(c)==='in progress').length);
-    set('anResolved',list.filter(c=>statusOf(c)==='resolved').length);
-    renderTrend(list);
-    renderRate(list);
-    renderCats(list);
-    renderWards(list);
+  function renderWardsFromStats(byWard){
+    renderBars(document.getElementById('anWards'), byWard, 'No complaints yet.');
+  }
+
+  function renderLast7(days){
+    const box=document.getElementById('anLast7');
+    if(!box)return;
+    const list=Array.isArray(days)?days:[];
+    if(!list.length || list.every(d=>(Number(d.count)||0)===0)){empty(box,'No complaints yet.');return;}
+    const top=Math.max(1,...list.map(d=>Number(d.count)||0));
+    box.innerHTML='<div class="an-last7-row">'+list.map(d=>{
+      const c=Number(d.count)||0;
+      const h=Math.round(c/top*100);
+      return '<div class="an-last7-col"><div class="an-last7-bar" style="height:'+Math.max(h,c?6:2)+'%"></div><small>'+esc(d.day)+'</small><span class="an-last7-n">'+c+'</span></div>';
+    }).join('')+'</div>';
+  }
+
+  function renderAvg(days){
+    const el=document.getElementById('anAvgResolve');
+    if(!el)return;
+    if(days===null || days===undefined || !isFinite(days)){el.textContent='—';return;}
+    if(days<1){el.textContent=Math.round(days*24)+' hours';return;}
+    el.textContent=days.toFixed(1)+' days';
+  }
+
+  function renderRate(total, resolved){
+    const box=document.getElementById('anRate');
+    if(!box)return;
+    const t=Number(total)||0;
+    const r=Number(resolved)||0;
+    if(!t){empty(box,'No complaints yet, so there is no rate.');return;}
+    const pct=Math.round(r/t*100);
+    box.innerHTML='<div class="an-rate"><div class="an-ring" data-pct="'+pct+'%" style="background:conic-gradient(var(--ds-primary) 0 '+pct+'%,var(--ds-raised) '+pct+'% 100%)"></div>'
+      +'<p><b>'+r+'</b> of <b>'+t+'</b> complaints are resolved</p></div>';
   }
 
   async function load(){
     try{
-      const data=await window.municipalApi.request('/api/complaints');
-      render(data.complaints||[]);
+      const resp=await window.municipalApi.request('/api/admin/stats');
+      const stats=(resp&&resp.stats)||{};
+      const byStatus=stats.byStatus||{};
+      set('anTotal',Number(stats.total)||0);
+      set('anPending',Number(byStatus.Pending)||0);
+      set('anProgress',Number(byStatus['In Progress'])||0);
+      set('anResolved',Number(byStatus.Resolved)||0);
+      set('anRejected',Number(byStatus.Rejected)||0);
+      renderAvg(stats.avgResolveDays);
+      renderCatsFromStats(stats.byCategory||{});
+      renderWardsFromStats(stats.byWard||{});
+      renderLast7(stats.last7Days||[]);
+      renderRate(stats.total, byStatus.Resolved);
+      // Keep the monthly trend from the complaint list when available.
+      try{
+        const data=await window.municipalApi.request('/api/complaints');
+        renderTrend(data.complaints||[]);
+      }catch(e){}
     }catch(err){
       const msg=err&&err.message?err.message:'Cannot load analytics.';
       empty(trend,msg);
       empty(document.getElementById('anRate'),msg);
       empty(document.getElementById('anCats'),msg);
+      empty(document.getElementById('anWards'),msg);
+      empty(document.getElementById('anLast7'),msg);
     }
   }
 
