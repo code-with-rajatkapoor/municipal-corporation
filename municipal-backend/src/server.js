@@ -129,16 +129,30 @@ app.use('/api/auth/register', authLimiter);
 // Photos stay in memory for a moment, then go into the database as bytes.
 const storage = multer.memoryStorage();
 
+// Only photos are accepted. The name and the type the browser reports can be
+// faked, so the bytes are checked too, in imageKind below.
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = /jpeg|jpg|png|webp|mp4/;
+  const allowedTypes = /jpeg|jpg|png|webp/;
   const mimeType = allowedTypes.test(file.mimetype);
   const extName = allowedTypes.test(path.extname(file.originalname).toLowerCase());
 
   if (mimeType && extName) {
     return cb(null, true);
   }
-  cb(new Error('Invalid file type! Only JPEG, JPG, PNG, WEBP images and MP4 videos are allowed.'));
+  cb(new Error('That file is not a photo. Use a JPG, PNG or WEBP image.'));
 };
+
+// Read the first bytes of the file. A photo really starts with the bytes of a
+// JPEG, PNG or WEBP image, so a text file renamed to .png fails here.
+function imageKind(buffer) {
+  if (!buffer || buffer.length < 12) return null;
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
+  if (buffer.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buffer.slice(0, 4).toString('ascii') === 'RIFF' && buffer.slice(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  return null;
+}
+
+const NOT_A_PHOTO = 'That file is not a photo. Use a JPG, PNG or WEBP image.';
 
 const upload = multer({
   storage: storage,
@@ -429,8 +443,16 @@ app.post('/api/complaints', requireAuth, upload.array('evidence', MAX_EVIDENCE_F
       return res.status(400).json({ ok: false, error: 'Description and category are required.' });
     }
 
-    // Keep every photo, in the order the citizen sent them.
-    const evidenceFiles = (req.files || []).map((file) => ({ mime: file.mimetype, bytes: file.buffer }));
+    // Keep every photo, in the order the citizen sent them. A file whose bytes
+    // are not a photo is refused, even if its name ends in .png.
+    const evidenceFiles = [];
+    for (const file of req.files || []) {
+      const mime = imageKind(file.buffer);
+      if (!mime) {
+        return res.status(400).json({ ok: false, error: NOT_A_PHOTO });
+      }
+      evidenceFiles.push({ mime, bytes: file.buffer });
+    }
     const complaint = await db.createComplaint({
       description,
       category,
@@ -597,7 +619,12 @@ app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'adm
 app.post('/api/pickups', requireAuth, upload.single('photo'), validate(pickupSchema), async (req, res, next) => {
   try {
     const { address, wasteType, scheduledDate } = req.body;
-    const photo = req.file ? { mime: req.file.mimetype, bytes: req.file.buffer } : null;
+    let photo = null;
+    if (req.file) {
+      const mime = imageKind(req.file.buffer);
+      if (!mime) return res.status(400).json({ ok: false, error: NOT_A_PHOTO });
+      photo = { mime, bytes: req.file.buffer };
+    }
     const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail: req.user.email, photo });
     res.status(201).json({ ok: true, pickup });
   } catch (err) {

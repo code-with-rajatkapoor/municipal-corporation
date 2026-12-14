@@ -3989,10 +3989,10 @@ body:not(.officer-mode) #officerSectionBtn
         <button class="ds-btn ds-btn--secondary" id="dsChoose" type="button">
          Choose photos
         </button>
-        <input accept="image/jpeg,image/png,image/webp,video/mp4" aria-label="Add photos or a video" class="ds-file" id="evidence" multiple="" type="file"/>
+        <input accept="image/jpeg,image/png,image/webp" aria-label="Add photos" class="ds-file" id="evidence" multiple="" type="file"/>
        </div>
        <p class="ds-hint" id="dsPhotoHint">
-        Up to 10 photos or one MP4 video, JPG, PNG or WebP, 20 MB each.
+        Up to 5 photos, JPG, PNG or WebP, 5 MB each.
        </p>
        <p class="ds-field-error" id="dsPhotoError" role="alert">
        </p>
@@ -12181,7 +12181,7 @@ body.ds-shell #userWardMap .ward-label
 
   // Step 3: photos are checked here, so a bad file never reaches the server.
   const MAX_FILES=5,MAX_MB=5;
-  const OK_TYPES=['image/jpeg','image/png','image/webp','video/mp4'];
+  const OK_TYPES=['image/jpeg','image/png','image/webp'];
   const MAX_MB_LABEL=MAX_MB+' MB';
   const fileInput=$('evidence'),drop=$('dsDrop'),thumbs=$('dsThumbs');
   let picked=[];
@@ -12206,7 +12206,7 @@ body.ds-shell #userWardMap .ward-label
     const problems=[];
     [...list].forEach(file=>{
       if(!OK_TYPES.includes(file.type)){
-        problems.push(file.name+' is not a JPG, PNG, WebP or MP4 file.');
+        problems.push(file.name+' is not a JPG, PNG or WebP photo.');
         return;
       }
       if(file.size>MAX_MB*1024*1024){
