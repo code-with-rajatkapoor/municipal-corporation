@@ -4708,27 +4708,71 @@ body:not(.officer-mode) #officerSectionBtn
        <label class="ds-label" for="adminSearch">
         Search
        </label>
-       <input class="ds-input" id="adminSearch" placeholder="Code, ward or citizen email" type="search"/>
-       <label class="ds-label" for="adminFilter">
+       <input class="ds-input" id="adminSearch" placeholder="Complaint code, title or citizen name" type="search"/>
+       <label class="ds-label" for="adminStatus">
         Status
        </label>
-       <select class="ds-input" id="adminFilter">
-        <option value="all">
+       <select class="ds-input" id="adminStatus">
+        <option value="">
          All statuses
         </option>
-        <option value="pending">
+        <option value="Pending">
          Pending
         </option>
-        <option value="in progress">
-         In progress
+        <option value="In Progress">
+         In Progress
         </option>
-        <option value="resolved">
+        <option value="Resolved">
          Resolved
         </option>
+        <option value="Rejected">
+         Rejected
+        </option>
        </select>
-       <button class="ds-btn ds-btn--secondary" id="adminReset" type="button">
-        Reset
-       </button>
+       <label class="ds-label" for="adminWard">
+        Ward
+       </label>
+       <select class="ds-input" id="adminWard">
+        <option value="">
+         All wards
+        </option>
+        <option>Ward 12 — Civil Lines</option>
+        <option>Ward 8 — Swaroop Nagar</option>
+        <option>Ward 4 — Kidwai Nagar</option>
+        <option>Ward 17 — Kalyanpur</option>
+       </select>
+       <label class="ds-label" for="adminCategory">
+        Category
+       </label>
+       <select class="ds-input" id="adminCategory">
+        <option value="">
+         All categories
+        </option>
+        <option>Garbage / Sanitation</option>
+        <option>Street Light</option>
+        <option>Road Damage</option>
+        <option>Water Supply / Leakage</option>
+        <option>Drainage / Sewage</option>
+        <option>Public Toilet</option>
+        <option>Stray Animals</option>
+        <option>Illegal Dumping</option>
+       </select>
+       <label class="ds-label" for="adminFrom">
+        From
+       </label>
+       <input class="ds-input" id="adminFrom" type="date"/>
+       <label class="ds-label" for="adminTo">
+        To
+       </label>
+       <input class="ds-input" id="adminTo" type="date"/>
+       <div class="admin-filter-actions">
+        <button class="ds-btn ds-btn--secondary" id="adminReset" type="button">
+         Clear filters
+        </button>
+        <button class="ds-btn ds-btn--primary" id="adminCsv" type="button">
+         Download CSV
+        </button>
+       </div>
       </div>
       <div class="admin-table-wrap">
        <table class="admin-table" id="adminTable">
@@ -4736,6 +4780,9 @@ body:not(.officer-mode) #officerSectionBtn
          <tr>
           <th>
            Code
+          </th>
+          <th>
+           Title
           </th>
           <th>
            Citizen
@@ -4752,16 +4799,30 @@ body:not(.officer-mode) #officerSectionBtn
           <th>
            Status
           </th>
+          <th>
+           Action
+          </th>
          </tr>
         </thead>
         <tbody>
          <tr>
-          <td colspan="6">
+          <td colspan="8">
            Loading complaints…
           </td>
          </tr>
         </tbody>
        </table>
+      </div>
+      <div class="admin-pager">
+       <button class="ds-btn ds-btn--secondary" id="adminPrev" type="button">
+        Previous
+       </button>
+       <span class="ds-muted" id="adminPageInfo">
+        Page 1
+       </span>
+       <button class="ds-btn ds-btn--secondary" id="adminNext" type="button">
+        Next
+       </button>
       </div>
       <!-- Hidden list kept for the shared loader. The table is the visible view. -->
       <div class="ds-hidden-field" id="adminComplaintList">
@@ -5726,6 +5787,31 @@ body:not(.officer-mode) #officerSectionBtn
      </button>
      <button class="ds-btn ds-btn--primary" id="ocReplyBtn" type="button">
       Send reply
+     </button>
+    </div>
+   </div>
+  </div>
+  <!-- One complaint as a printable sheet, opened from the admin table. -->
+  <div class="modal" id="adminViewModal">
+   <div class="modal-card">
+    <div class="modal-head">
+     <div>
+      <div class="eyebrow">
+       Complaint sheet
+      </div>
+      <h2 id="avCode">
+       Complaint
+      </h2>
+     </div>
+     <button aria-label="Close complaint sheet" class="close av-close" data-close="adminViewModal" type="button">
+      ×
+     </button>
+    </div>
+    <div id="avBody">
+    </div>
+    <div class="av-actions">
+     <button class="ds-btn ds-btn--primary" id="avPrint" type="button">
+      Print
      </button>
     </div>
    </div>
@@ -12907,8 +12993,15 @@ body.ds-shell #userWardMap .ward-label
 {
   grid-column:1 / -1
 }
-.admin-filters #adminReset
+.admin-filter-actions
 {
+  grid-column:1 / -1;
+  display:flex;
+  gap:8px
+}
+.admin-filter-actions .ds-btn
+{
+  flex:1;
   min-height:44px
 }
 .admin-table-wrap
@@ -12920,7 +13013,7 @@ body.ds-shell #userWardMap .ward-label
 .admin-table
 {
   width:100%;
-  min-width:640px;
+  min-width:820px;
   border-collapse:collapse
 }
 .admin-table th
@@ -12989,6 +13082,181 @@ body.ds-shell #userWardMap .ward-label
   color:var(--ds-danger);
   border-color:rgba(248,113,113,.35)
 }
+.admin-view-btn
+{
+  min-height:34px;
+  padding:6px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-primary);
+  font:inherit;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+  white-space:nowrap
+}
+.admin-view-btn:hover
+{
+  border-color:var(--ds-primary)
+}
+.admin-pager
+{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:12px
+}
+.admin-pager .ds-btn
+{
+  min-height:40px
+}
+.admin-pager .ds-btn:disabled
+{
+  opacity:.45;
+  cursor:not-allowed
+}
+/* The printable complaint sheet, in the same dark design on screen. */
+#adminViewModal .modal-card
+{
+  width:min(720px,100%);
+  max-height:calc(100dvh - 36px);
+  overflow-y:auto;
+  padding:24px;
+  background:var(--ds-surface);
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  color:var(--ds-text);
+  box-shadow:var(--ds-shadow)
+}
+#adminViewModal .modal-head
+{
+  align-items:flex-start;
+  gap:12px
+}
+#adminViewModal h2
+{
+  color:var(--ds-text);
+  font-size:20px;
+  overflow-wrap:anywhere
+}
+#adminViewModal .eyebrow
+{
+  color:var(--ds-primary)
+}
+#adminViewModal .close
+{
+  width:44px;
+  height:44px;
+  flex:none;
+  border:1px solid var(--ds-border);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:20px
+}
+.av-grid
+{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin:14px 0
+}
+.av-cell
+{
+  padding:10px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.av-cell span
+{
+  display:block;
+  color:var(--ds-muted);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.05em;
+  text-transform:uppercase
+}
+.av-cell b
+{
+  display:block;
+  margin-top:3px;
+  color:var(--ds-text);
+  font-size:13px;
+  overflow-wrap:anywhere
+}
+.av-block
+{
+  margin-top:14px
+}
+.av-block h3
+{
+  margin:0 0 6px;
+  color:var(--ds-text);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase
+}
+.av-block p
+{
+  margin:0;
+  color:var(--ds-text);
+  font-size:13px;
+  line-height:1.6;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere
+}
+.av-history
+{
+  display:grid;
+  gap:6px;
+  margin:0;
+  padding:0;
+  list-style:none
+}
+.av-history li
+{
+  padding:8px 12px;
+  border-left:3px solid var(--ds-primary);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:12px
+}
+.av-history li span
+{
+  display:block;
+  margin-top:2px;
+  color:var(--ds-muted);
+  font-size:11px
+}
+.av-photos
+{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(110px,1fr));
+  gap:8px
+}
+.av-photos img
+{
+  width:100%;
+  height:130px;
+  object-fit:cover;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.av-actions
+{
+  display:flex;
+  justify-content:flex-end;
+  margin-top:16px
+}
+.av-actions .ds-btn
+{
+  min-height:46px
+}
 #admin .quick button
 {
   border:1px solid var(--ds-border);
@@ -13030,7 +13298,7 @@ body.ds-shell #userWardMap .ward-label
 {
   .admin-filters
   {
-    grid-template-columns:minmax(0,2fr) 160px 120px
+    grid-template-columns:repeat(3,minmax(0,1fr))
   }
   .admin-filters .ds-label
   {
@@ -13038,11 +13306,96 @@ body.ds-shell #userWardMap .ward-label
   }
   .admin-filters #adminSearch
   {
-    grid-column:auto
+    grid-column:1 / -1
+  }
+}
+/* The printout is white with black text: no menu, no sidebar, no dark panel. */
+@media print
+{
+  html,
+  body
+  {
+    background:#fff!important
+  }
+  body *
+  {
+    visibility:hidden
+  }
+  #adminViewModal,
+  #adminViewModal *
+  {
+    visibility:visible
+  }
+  #adminViewModal
+  {
+    position:absolute;
+    top:0;
+    left:0;
+    display:block!important;
+    padding:0!important;
+    background:#fff!important
+  }
+  #adminViewModal .modal-card
+  {
+    width:100%!important;
+    max-height:none!important;
+    margin:0!important;
+    padding:6mm!important;
+    overflow:visible!important;
+    border:0!important;
+    border-radius:0!important;
+    background:#fff!important;
+    box-shadow:none!important
+  }
+  #adminViewModal h2,
+  #adminViewModal .av-cell b,
+  #adminViewModal .av-cell span,
+  #adminViewModal .av-block p,
+  #adminViewModal .av-block h3,
+  #adminViewModal .av-history li,
+  #adminViewModal .av-history li span
+  {
+    color:#000!important
+  }
+  #adminViewModal .eyebrow,
+  .av-close,
+  .av-actions
+  {
+    display:none!important
+  }
+  .av-cell,
+  .av-history li
+  {
+    border:1px solid #999!important;
+    background:#fff!important
+  }
+  .av-photos
+  {
+    grid-template-columns:repeat(3,1fr)
+  }
+  .av-photos img
+  {
+    height:auto;
+    max-height:260px;
+    object-fit:contain;
+    border:1px solid #999;
+    page-break-inside:avoid;
+    break-inside:avoid
+  }
+  .av-block,
+  .av-cell,
+  .av-history li
+  {
+    page-break-inside:avoid;
+    break-inside:avoid
+  }
+  @page
+  {
+    margin:14mm
   }
 }
   </style>
-  <!-- JavaScript 22 — Admin table with search and status filter -->
+  <!-- JavaScript 22 — Admin complaint table: search, filters, paging and CSV -->
   <script>
    (function(){
   'use strict';
@@ -13050,10 +13403,25 @@ body.ds-shell #userWardMap .ward-label
   if(!table)return;
   const tbody=table.querySelector('tbody');
   const search=document.getElementById('adminSearch');
-  const filter=document.getElementById('adminFilter');
+  const status=document.getElementById('adminStatus');
+  const ward=document.getElementById('adminWard');
+  const category=document.getElementById('adminCategory');
+  const fromInput=document.getElementById('adminFrom');
+  const toInput=document.getElementById('adminTo');
   const reset=document.getElementById('adminReset');
+  const csvBtn=document.getElementById('adminCsv');
   const count=document.getElementById('adminRowCount');
-  let all=[];
+  const pageInfo=document.getElementById('adminPageInfo');
+  const prev=document.getElementById('adminPrev');
+  const next=document.getElementById('adminNext');
+  const PAGE_SIZE=20;
+  let page=1;
+  let total=0;
+  let allTotal=0;
+  let shown=[];
+  let byCode={};
+  let timer=null;
+  let busy=false;
 
   function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function fmt(v){
@@ -13066,41 +13434,171 @@ body.ds-shell #userWardMap .ward-label
     const kind=v==='resolved'?'resolved':v==='in progress'?'progress':(v==='rejected'||v==='closed')?'danger':'pending';
     return '<span class="admin-badge admin-badge--'+kind+'">'+esc(s||'Pending')+'</span>';
   }
+  function isAdmin(){
+    const user=window.municipalApi&&window.municipalApi.user();
+    return !!user&&user.role==='admin';
+  }
+
+  // Only the values the admin picked go into the query string.
+  function currentFilters(){
+    const filters={};
+    const text=search?search.value.trim():'';
+    if(text)filters.q=text;
+    if(status&&status.value)filters.status=status.value;
+    if(ward&&ward.value)filters.ward=ward.value;
+    if(category&&category.value)filters.category=category.value;
+    if(fromInput&&fromInput.value)filters.from=fromInput.value;
+    if(toInput&&toInput.value)filters.to=toInput.value;
+    return filters;
+  }
+  function queryString(filters){
+    const params=new URLSearchParams(filters);
+    params.set('page',String(page));
+    return params.toString();
+  }
 
   function draw(){
-    const q=String(search?search.value:'').trim().toLowerCase();
-    const want=filter?filter.value:'all';
-    const rows=all.filter(c=>{
-      if(want!=='all'&&String(c.status||'pending').toLowerCase()!==want)return false;
-      if(!q)return true;
-      return [c.complaint_code,c.ward,c.citizen_email,c.category,c.address]
-        .some(v=>String(v||'').toLowerCase().includes(q));
-    });
-    if(count)count.textContent=rows.length+' of '+all.length+' complaints';
-    if(!rows.length){
-      tbody.innerHTML='<tr><td class="empty-row" colspan="6">'+(all.length?'No complaint matches this filter.':'No complaints yet.')+'</td></tr>';
+    const start=(page-1)*PAGE_SIZE;
+    if(count){
+      if(total>PAGE_SIZE){
+        count.textContent='Showing '+(start+1)+'–'+(start+shown.length)+' of '+total+' matches ('+allTotal+' complaints).';
+      }else{
+        count.textContent='Showing '+total+' of '+allTotal+' complaints.';
+      }
+    }
+    const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+    if(pageInfo)pageInfo.textContent='Page '+page+' of '+pages;
+    if(prev)prev.disabled=page<=1;
+    if(next)next.disabled=page>=pages;
+    if(!shown.length){
+      tbody.innerHTML='<tr><td class="empty-row" colspan="8">'+(total?'No complaint matches these filters.':'No complaints yet.')+'</td></tr>';
       return;
     }
-    tbody.innerHTML=rows.map(c=>'<tr>'
+    tbody.innerHTML=shown.map(c=>'<tr>'
       +'<td>'+esc(c.complaint_code)+'</td>'
-      +'<td class="sub">'+esc(c.citizen_email||'—')+'</td>'
+      +'<td>'+esc(c.title||'—')+'</td>'
+      +'<td class="sub">'+esc(c.citizen_name||c.citizen_email||'—')+'</td>'
       +'<td class="sub">'+esc(c.ward||'—')+'</td>'
       +'<td>'+esc(c.category||'—')+'</td>'
       +'<td class="sub">'+fmt(c.created_at)+'</td>'
       +'<td>'+badge(c.status)+'</td>'
+      +'<td><button class="admin-view-btn" data-view="'+esc(c.complaint_code)+'" type="button">View</button></td>'
       +'</tr>').join('');
   }
 
-  window.renderAdminTable=list=>{all=Array.isArray(list)?list:[];draw();};
-  if(search)search.addEventListener('input',draw);
-  if(filter)filter.addEventListener('change',draw);
+  async function load(){
+    if(!isAdmin()||busy)return;
+    busy=true;
+    try{
+      const data=await window.municipalApi.request('/api/complaints/admin?'+queryString(currentFilters()));
+      shown=Array.isArray(data.complaints)?data.complaints:[];
+      total=Number(data.total)||0;
+      allTotal=Number(data.allTotal)||0;
+      byCode={};
+      shown.forEach(c=>{byCode[c.complaint_code]=c;});
+      draw();
+    }catch(err){
+      tbody.innerHTML='<tr><td class="empty-row" colspan="8">'+esc((err&&err.message)||'Could not load complaints.')+'</td></tr>';
+      if(count)count.textContent='Not loaded';
+    }finally{
+      busy=false;
+    }
+  }
+
+  function restart(){
+    page=1;
+    load();
+  }
+
+  // Typing waits a moment, so the server is not asked on every key press.
+  if(search)search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(restart,300);});
+  [status,ward,category,fromInput,toInput].forEach(el=>{if(el)el.addEventListener('change',restart);});
   if(reset)reset.addEventListener('click',()=>{
     if(search)search.value='';
-    if(filter)filter.value='all';
-    draw();
-    // Reload so the table is never stale after a reset.
-    if(window.refreshOfficerAndAdmin)window.refreshOfficerAndAdmin();
+    [status,ward,category,fromInput,toInput].forEach(el=>{if(el)el.value='';});
+    restart();
   });
+  if(prev)prev.addEventListener('click',()=>{if(page>1){page--;load();}});
+  if(next)next.addEventListener('click',()=>{page++;load();});
+
+  // The CSV uses the same filters as the table.
+  if(csvBtn)csvBtn.addEventListener('click',async()=>{
+    const label=csvBtn.textContent;
+    csvBtn.disabled=true;csvBtn.textContent='Preparing…';
+    try{
+      const base=typeof API_BASE==='string'?API_BASE:'';
+      const params=new URLSearchParams(currentFilters());
+      const res=await fetch(base+'/api/complaints/admin/export.csv?'+params.toString(),{
+        headers:{Authorization:'Bearer '+window.municipalApi.token()}
+      });
+      if(!res.ok){
+        let message='Could not build the CSV.';
+        try{const data=await res.json();if(data&&data.error)message=data.error;}catch(e){}
+        throw new Error(message);
+      }
+      const blob=await res.blob();
+      const href=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=href;
+      link.download='complaints-'+new Date().toISOString().slice(0,10)+'.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(href),4000);
+      if(typeof toast==='function')toast('CSV downloaded.');
+    }catch(err){
+      if(typeof toast==='function')toast((err&&err.message)||'Could not build the CSV.');
+    }finally{
+      csvBtn.disabled=false;csvBtn.textContent=label;
+    }
+  });
+
+  // Build the printable sheet from the row already on screen.
+  function openSheet(code){
+    const c=byCode[code];
+    if(!c)return;
+    const photos=Array.isArray(c.evidence_urls)?c.evidence_urls:(c.evidence_url?[c.evidence_url]:[]);
+    const history=Array.isArray(c.status_history)?c.status_history:[];
+    const parts=[];
+    parts.push('<div class="av-block"><h3>Title</h3><p>'+esc(c.title||'—')+'</p></div>');
+    parts.push('<div class="av-grid">'
+      +'<div class="av-cell"><span>Status</span><b>'+esc(c.status||'Pending')+'</b></div>'
+      +'<div class="av-cell"><span>Category</span><b>'+esc(c.category||'—')+'</b></div>'
+      +'<div class="av-cell"><span>Ward</span><b>'+esc(c.ward||'—')+'</b></div>'
+      +'<div class="av-cell"><span>Created</span><b>'+esc(fmt(c.created_at))+'</b></div>'
+      +'<div class="av-cell"><span>Citizen</span><b>'+esc(c.citizen_name||'—')+'</b></div>'
+      +'<div class="av-cell"><span>Phone</span><b>'+esc(c.citizen_phone||'—')+'</b></div>'
+      +'</div>');
+    parts.push('<div class="av-block"><h3>Address</h3><p>'+esc(c.address||'—')+'</p></div>');
+    parts.push('<div class="av-block"><h3>Description</h3><p>'+esc(c.description||'—')+'</p></div>');
+    if(history.length){
+      parts.push('<div class="av-block"><h3>Status history</h3><ul class="av-history">'
+        +history.map(h=>'<li>'+esc(h.status)+'<span>'+esc(fmt(h.created_at))+' • '+esc(h.changed_by||'System')+'</span></li>').join('')
+        +'</ul></div>');
+    }
+    if(c.officer_response){
+      parts.push('<div class="av-block"><h3>Officer note</h3><p>'+esc(c.officer_response)+'</p></div>');
+    }
+    parts.push('<div class="av-block"><h3>Evidence photos</h3>'
+      +(photos.length?'<div class="av-photos">'+photos.map(u=>'<img alt="Evidence photo" src="'+esc(u)+'">').join('')+'</div>':'<p>No photo.</p>')
+      +'</div>');
+    document.getElementById('avCode').textContent=c.complaint_code;
+    document.getElementById('avBody').innerHTML=parts.join('');
+    document.getElementById('adminViewModal').classList.add('open');
+  }
+
+  tbody.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-view]');
+    if(btn)openSheet(btn.dataset.view);
+  });
+  const printBtn=document.getElementById('avPrint');
+  if(printBtn)printBtn.addEventListener('click',()=>window.print());
+
+  // The shared loader calls this after a status change, so the page stays fresh.
+  window.renderAdminTable=function(){
+    if(isAdmin())load();
+  };
+  if(isAdmin())load();
 })();
   </script>
   <style>
