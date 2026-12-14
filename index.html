@@ -751,6 +751,11 @@ body:not(.officer-mode) #adminNavBtn
 {
   display:none!important
 }
+/* The Admin button is for admin accounts only. */
+body.admin-mode #adminNavBtn
+{
+  display:inline-flex!important
+}
 .officer-updates.page
 {
   margin-top:0
@@ -4619,6 +4624,49 @@ body:not(.officer-mode) #officerSectionBtn
        </table>
       </div>
      </div>
+     <div class="ds-panel" id="adminOfficersPanel">
+      <div class="ds-panel-head">
+       <h2>
+        Officers
+       </h2>
+       <span class="ds-muted">
+        Field accounts by ward
+       </span>
+      </div>
+      <form id="officerForm" style="display:grid;gap:8px;margin-bottom:12px">
+       <input aria-label="Officer full name" class="ds-input" id="officerName" placeholder="Full name" type="text"/>
+       <input aria-label="Officer email" autocomplete="off" class="ds-input" id="officerEmail" placeholder="Email" type="email"/>
+       <input aria-label="Officer password" autocomplete="new-password" class="ds-input" id="officerPassword" placeholder="Password, 8 or more with a letter and a number" type="password"/>
+       <select aria-label="Officer ward" class="ds-input" id="officerWard">
+        <option value="">
+         No ward
+        </option>
+        <option>
+         Ward 12 — Civil Lines
+        </option>
+        <option>
+         Ward 8 — Swaroop Nagar
+        </option>
+        <option>
+         Ward 4 — Kidwai Nagar
+        </option>
+        <option>
+         Ward 17 — Kalyanpur
+        </option>
+       </select>
+       <button class="ds-btn ds-btn--primary" id="officerCreateBtn" type="submit">
+        Create officer
+       </button>
+      </form>
+      <p class="ds-muted" id="officerFormMsg" role="status">
+      </p>
+      <div style="overflow-x:auto">
+       <table style="width:100%;border-collapse:collapse">
+        <thead><tr><th>Name</th><th>Email</th><th>Ward</th></tr></thead>
+        <tbody id="adminOfficersBody"><tr><td colspan="3">Loading…</td></tr></tbody>
+       </table>
+      </div>
+     </div>
      <div class="ds-panel" id="adminListPanel">
       <div class="ds-panel-head">
        <h2>
@@ -5969,12 +6017,36 @@ officerLoginTab.addEventListener('click',()=>{
  document.getElementById('loginTitle').textContent='Officer Login';document.getElementById('loginSubtitle').textContent='Enter your municipal officer information to continue.';
  setTimeout(()=>document.getElementById('login-officer-id').focus(),80);
 });
+// The real role comes from the saved user. The login screen only knows two tabs.
+function currentRole(){
+ const u=(window.municipalApi&&municipalApi.user())||{};
+ return u.role||'citizen';
+}
 function launchApp(role='user'){
  // The guest class belongs to the login screen only.
  document.body.classList.remove('guest');
  document.querySelector('.portal-wrapper').style.display='none';
  document.getElementById('appShell').classList.add('active');
- if(role==='officer'){
+ const realRole=currentRole();
+ if(realRole==='officer'){
+  document.body.classList.add('officer-mode');
+  document.getElementById('officerSectionBtn').style.display='none';
+  document.getElementById('adminNavBtn').style.display='none';
+  document.body.classList.remove('admin-mode');
+  document.getElementById('userName').textContent=(account.first+' '+account.last).trim()||'Officer';
+  document.getElementById('userAvatar').textContent=(account.first||'O').charAt(0).toUpperCase();
+  page('officer');
+  if(typeof window.refreshOfficerAndAdmin==='function')setTimeout(window.refreshOfficerAndAdmin,50);
+ }else if(realRole==='admin'){
+  document.body.classList.remove('officer-mode');
+  document.getElementById('officerSectionBtn').style.display='none';
+  document.getElementById('adminNavBtn').style.display='inline-flex';
+  document.body.classList.add('admin-mode');
+  document.getElementById('userName').textContent=(account.first+' '+account.last).trim()||'Admin';
+  document.getElementById('userAvatar').textContent=(account.first||'A').charAt(0).toUpperCase();
+  page('admin');
+  if(typeof window.refreshOfficerAndAdmin==='function')setTimeout(window.refreshOfficerAndAdmin,50);
+ }else if(role==='officer'){
   document.body.classList.add('officer-mode');
   document.getElementById('officerSectionBtn').style.display='none';
   document.getElementById('adminNavBtn').style.display='inline-flex';
@@ -5983,6 +6055,7 @@ function launchApp(role='user'){
   page('officer');
  }else{
   document.body.classList.remove('officer-mode');
+  document.body.classList.remove('admin-mode');
   document.getElementById('officerSectionBtn').style.display='none';
   document.getElementById('adminNavBtn').style.display='none';
   document.getElementById('userName').textContent=(account.first+' '+account.last).trim();
@@ -5993,9 +6066,10 @@ function launchApp(role='user'){
 }
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>t.classList.remove('show'),2800)}
 function page(name){
-if(name==='officer'&&!officerVerified){officerModal.classList.add('open');return}
-if(name==='admin'&&!officerVerified){toast('Officer login required.');officerModal.classList.add('open');return}
-if(officerVerified && name==='complaints'){toast('Citizen complaint section is hidden in Officer mode.');return}
+// Real officer and admin accounts may open their own area without the demo check.
+if(name==='officer'&&!officerVerified&&currentRole()!=='officer'){officerModal.classList.add('open');return}
+if(name==='admin'&&!officerVerified&&currentRole()!=='admin'){toast('Officer login required.');officerModal.classList.add('open');return}
+if((officerVerified||currentRole()==='officer') && name==='complaints'){toast('Citizen complaint section is hidden in Officer mode.');return}
 document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));
 document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
 if((name==='complaints'||name==='home')&&typeof window.refreshCitizenComplaints==='function')window.refreshCitizenComplaints();
@@ -8684,6 +8758,51 @@ body.officer-mode #emergencyNavBtn
   });
   load();
   document.addEventListener('click',e=>{if(e.target.closest('[data-ds-page="admin"],[data-page="admin"]'))setTimeout(load,120);});
+})();
+  </script>
+  <!-- Admin: officer accounts. Only an admin token can use these routes. -->
+  <script>
+   (function(){
+  'use strict';
+  const form=document.getElementById('officerForm');
+  if(!form)return;
+  const msg=document.getElementById('officerFormMsg');
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  async function loadOfficers(){
+    const body=document.getElementById('adminOfficersBody');
+    if(!body||!window.municipalApi||!municipalApi.token())return;
+    try{
+      const data=await municipalApi.request('/api/admin/officers');
+      const rows=data.officers||[];
+      body.innerHTML=rows.length?rows.map(o=>'<tr><td>'+esc(o.name)+'</td><td>'+esc(o.email)+'</td><td>'+esc(o.ward||'—')+'</td></tr>').join(''):'<tr><td colspan="3">No officers yet.</td></tr>';
+    }catch(err){
+      body.innerHTML='<tr><td colspan="3">'+esc(err.message||'Cannot load officers.')+'</td></tr>';
+    }
+  }
+  form.addEventListener('submit',async function(e){
+    e.preventDefault();
+    msg.textContent='';
+    const body={
+      name:document.getElementById('officerName').value.trim(),
+      email:document.getElementById('officerEmail').value.trim().toLowerCase(),
+      password:document.getElementById('officerPassword').value,
+      ward:document.getElementById('officerWard').value
+    };
+    try{
+      await municipalApi.request('/api/admin/officers',{method:'POST',body:body});
+      msg.textContent='Officer created for '+(body.ward||'no ward')+'.';
+      form.reset();
+      loadOfficers();
+    }catch(err){
+      msg.textContent=err.message||'Could not create the officer.';
+    }
+  });
+  // Refresh the list whenever the admin opens the page.
+  document.addEventListener('click',function(e){
+    const btn=e.target.closest&&e.target.closest('#adminNavBtn,[data-page="admin"]');
+    if(btn)setTimeout(loadOfficers,120);
+  });
+  if(window.municipalApi&&municipalApi.token())setTimeout(loadOfficers,300);
 })();
   </script>
   </body>
