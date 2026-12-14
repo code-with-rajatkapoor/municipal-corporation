@@ -913,7 +913,13 @@ app.use(async (err, req, res, next) => {
     return res.status(400).json({ ok: false, error: `File upload error: ${err.message}` });
   }
 
-  if (/Invalid file type/i.test(err.message || '')) {
+  // A broken JSON body is a client mistake. Answer in plain words, not with
+  // the parser's own message.
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ ok: false, error: 'The request could not be read. Please try again.' });
+  }
+
+  if (/Invalid file type|not a photo/i.test(err.message || '')) {
     return res.status(400).json({ ok: false, error: err.message });
   }
 
