@@ -1188,6 +1188,13 @@ html[data-theme="dark"] body:before
 {
   flex:0 0 auto
 }
+/* A guest sees this line instead of the private counters. */
+.ds-guest-note
+{
+  margin:-8px 0 20px;
+  color:var(--ds-muted);
+  font-size:13px
+}
 /* --- Dark login screen. Only this screen uses the dark card yet. --- */
 .portal-wrapper.boot-login
 {
@@ -2356,6 +2363,27 @@ async function wakeFetch(url,init,onStatus){
   throw err;
 }
 window.wakeFetch=wakeFetch;
+// A page that needs a login shows this prompt. It never calls a private route
+// without a token, so a guest never sees a 401.
+// Private loaders wait for the saved-token check, so an old token cannot send a
+// burst of 401 answers before the login appears.
+let authReadyResolve;
+window.municipalAuthReady=new Promise(r=>{authReadyResolve=r;});
+window.municipalAuthReadyDone=false;
+window.municipalAuthResolve=function(){
+  if(window.municipalAuthReadyDone)return;
+  window.municipalAuthReadyDone=true;
+  authReadyResolve();
+};
+window.signInPromptHtml=function(text){
+  return '<div class="ds-empty ds-signin"><div class="ds-empty-icon" aria-hidden="true">🔒</div>'
+    +'<p>'+text+'</p><button class="ds-btn ds-btn--primary ds-signin-btn" type="button">Sign in</button></div>';
+};
+window.wireSignInPrompt=function(box){
+  if(!box)return;
+  const btn=box.querySelector('.ds-signin-btn');
+  if(btn)btn.addEventListener('click',()=>{if(typeof window.municipalGoLogin==='function')window.municipalGoLogin();});
+};
 window.municipalApi={
   token(){return localStorage.getItem(AUTH_TOKEN_KEY)||''},
   user(){try{return JSON.parse(localStorage.getItem(AUTH_USER_KEY)||'null')}catch(e){return null}},
@@ -6656,7 +6684,20 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   function statsUnknown(){
     document.querySelectorAll('#home .citizen-overview-stats .counter').forEach(el=>{el.textContent='—';});
   }
+  // Guests see no counts, because the counts come from a private list.
+  function statsGuest(){
+    statsUnknown();
+    const grid=document.querySelector('#home .citizen-overview-stats');
+    if(grid&&!document.querySelector('#home .ds-guest-note')){
+      const note=document.createElement('p');
+      note.className='ds-guest-note';
+      note.textContent='Sign in to see your complaint activity.';
+      grid.insertAdjacentElement('afterend',note);
+    }
+  }
   function updateStats(list){
+    const note=document.querySelector('#home .ds-guest-note');
+    if(note)note.remove();
     const counters=document.querySelectorAll('#home .citizen-overview-stats .counter');
     if(counters.length<4)return;
     const count=s=>list.filter(c=>String(c.status||'').toLowerCase()===s).length;
@@ -6741,13 +6782,19 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   if(sortSelect)sortSelect.addEventListener('change',()=>{mineView.sort=sortSelect.value;renderMine();});
 
   window.refreshCitizenComplaints=async function(){
+    await window.municipalAuthReady;
     const mine=document.getElementById('myComplaints');
     const recent=document.getElementById('recentComplaints');
     if(!mine&&!recent)return;
     const user=window.municipalApi.user();
     if(!user||!user.email){
-      message(mine,'Please login to see your complaints.');
-      message(recent,'Please login to see your complaints.');
+      const prompt=window.signInPromptHtml('Sign in to see your complaints.');
+      [mine,recent].forEach(box=>{
+        if(!box)return;
+        box.innerHTML=prompt;
+        window.wireSignInPrompt(box);
+      });
+      statsGuest();
       return;
     }
     try{
@@ -9140,6 +9187,7 @@ body.officer-mode #emergencyNavBtn
   'use strict';
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   async function loadPickups(){
+    await window.municipalAuthReady;
     const box=document.getElementById('officerPickupList');
     if(!box||!window.municipalApi||!municipalApi.token())return;
     const base=(typeof API_BASE==='string')?API_BASE:'';
@@ -9172,6 +9220,7 @@ body.officer-mode #emergencyNavBtn
   const msg=document.getElementById('officerFormMsg');
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   async function loadOfficers(){
+    await window.municipalAuthReady;
     const body=document.getElementById('adminOfficersBody');
     if(!body||!window.municipalApi)return;
     // Only an admin may read this list. Other roles get a plain line, not a
@@ -10274,6 +10323,20 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
 
   // Officer and admin screens use the same real list.
   window.refreshOfficerAndAdmin=async function(){
+    await window.municipalAuthReady;
+    const user=window.municipalApi.user();
+    const role=user&&user.role;
+    // No token, or a citizen: no private route here, so no 401 or 403.
+    if(!window.municipalApi.token()||!user||(role!=='admin'&&role!=='officer')){
+      if(!window.municipalApi.token()){
+        const prompt=window.signInPromptHtml('Sign in to see the admin list.');
+        ['officerComplaintList','adminComplaintList'].forEach(id=>{
+          const box=document.getElementById(id);
+          if(box){box.innerHTML=prompt;window.wireSignInPrompt(box);}
+        });
+      }
+      return;
+    }
     try{
       const list=await loadList();
       window.__officerComplaints=list;
@@ -10282,6 +10345,8 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
       renderList(list,document.getElementById('officerComplaintList'));
       renderList(list,document.getElementById('adminComplaintList'));
       if(window.renderAdminTable)window.renderAdminTable(list);
+      // The statistics and corrections routes are for admins only.
+      if(role!=='admin')return;
       try{
         const stats=(await window.municipalApi.request('/api/admin/stats')).stats||{};
         const set=(id,v)=>{const el=document.getElementById(id);if(el&&v!==undefined)el.textContent=v;};
@@ -10444,6 +10509,18 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     const saved=municipalApi.user()||{};
     if(saved.email)document.getElementById('login-email').value=saved.email;
   }
+  // One way back to the login card, used by a guest prompt or an ended session.
+  window.municipalGoLogin=function(){
+    document.querySelectorAll('.modal.open').forEach(m=>m.classList.remove('open'));
+    const shell=document.getElementById('appShell');
+    if(shell)shell.classList.remove('active');
+    document.body.classList.remove('admin-mode','officer-mode');
+    portalShow(true);
+    if(typeof showLoginCard==='function')showLoginCard();
+    if(SPLASH&&!SPLASH.classList.contains('is-hidden'))fadeOutSplash();
+    const email=document.getElementById('login-email');
+    if(email)email.focus();
+  };
   // The free server sleeps, so a slow answer means it is waking, not that the
   // session or the password is bad.
   function wakeNote(kind){
@@ -10487,6 +10564,8 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
       catch(err){setNote(err.message);RETRY.hidden=false;return;}
       result={ok:false};
     }
+    // The token check is done, so the private loaders may start.
+    window.municipalAuthResolve();
     // Wait for the minimum time, then fade to the right screen.
     const wait=Math.max(0,MIN_SPLASH-(Date.now()-started));
     setTimeout(()=>{
@@ -10570,6 +10649,17 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
 
   // Track opens the newest complaint; it needs a real complaint code.
   function trackLatest(){
+    // A guest gets a sign-in prompt in the Track window, not a failed request.
+    const user=window.municipalApi&&window.municipalApi.user();
+    if(!user||!user.email){
+      const summary=document.getElementById('trackSummary');
+      document.getElementById('trackId').textContent='Complaint tracking';
+      document.getElementById('trackTimeline').innerHTML='';
+      document.getElementById('trackEvidence').innerHTML='';
+      if(summary){summary.innerHTML=window.signInPromptHtml('Sign in to track your complaints.');window.wireSignInPrompt(summary);}
+      document.getElementById('trackModal').classList.add('open');
+      return;
+    }
     const list=(typeof window.citizenComplaints==='function')?window.citizenComplaints():[];
     if(!list.length){if(typeof toast==='function')toast('No complaints to track yet.');return;}
     document.getElementById('trackModal').classList.add('open');
@@ -12237,6 +12327,14 @@ body.ds-shell #userWardMap .ward-label
   });
 
   async function load(){
+    await window.municipalAuthReady;
+    // Guests keep the fixed ward list, because the real list needs a login.
+    if(!window.municipalApi.token()){
+      all=[];
+      wards=KNOWN.slice();
+      selectWard(current);
+      return;
+    }
     try{
       const data=await window.municipalApi.request('/api/complaints');
       all=data.complaints||[];
@@ -12431,6 +12529,8 @@ body.ds-shell #userWardMap .ward-label
   }
 
   async function fill(){
+    // No token means no account data to read.
+    if(!window.municipalApi.token())return;
     let user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
     try{
       const me=await window.municipalApi.request('/api/me');
@@ -13057,6 +13157,9 @@ body.ds-shell #userWardMap .ward-label
   }
 
   async function load(){
+    await window.municipalAuthReady;
+    const anRole=(window.municipalApi.user()||{}).role;
+    if(!window.municipalApi.token()||anRole!=='admin')return;
     try{
       const resp=await window.municipalApi.request('/api/admin/stats');
       const stats=(resp&&resp.stats)||{};
@@ -13089,8 +13192,9 @@ body.ds-shell #userWardMap .ward-label
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-page="analytics"],[data-ds-page="analytics"]'))setTimeout(load,120);
   });
-  // Only ask for admin numbers when a login exists, or the page shows a 401 message.
-  if(window.municipalApi&&municipalApi.token())load();
+  // Only an admin token may read these numbers, so no other role asks.
+  const anUser=(window.municipalApi&&municipalApi.user())||{};
+  if(window.municipalApi&&municipalApi.token()&&anUser.role==='admin')load();
 })();
   </script>
   <style>
@@ -13573,7 +13677,7 @@ body.ds-shell #userWardMap .ward-label
   }
   function isAdmin(){
     const user=window.municipalApi&&window.municipalApi.user();
-    return !!user&&user.role==='admin';
+    return !!window.municipalApi.token()&&!!user&&user.role==='admin';
   }
 
   // Only the values the admin picked go into the query string.
