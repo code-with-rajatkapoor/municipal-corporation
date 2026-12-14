@@ -6,6 +6,10 @@
 const WINDOW_MS = Number(process.env.LOGIN_WINDOW_MS) > 0 ? Number(process.env.LOGIN_WINDOW_MS) : 15 * 60 * 1000;
 const BLOCK_MS = Number(process.env.LOGIN_BLOCK_MS) > 0 ? Number(process.env.LOGIN_BLOCK_MS) : WINDOW_MS;
 const MAX_FAILS = Number(process.env.LOGIN_MAX_FAILS) > 0 ? Number(process.env.LOGIN_MAX_FAILS) : 5;
+// One account is blocked after MAX_FAILS tries. The address it came from needs
+// more failures, because many people can share one address (an office, a
+// school, a mobile network). One stuck account must not lock them all out.
+const IP_MAX_FAILS = Number(process.env.LOGIN_IP_MAX_FAILS) > 0 ? Number(process.env.LOGIN_IP_MAX_FAILS) : 15;
 
 // A hard cap, so a flood of different emails cannot grow the list without end.
 const MAX_KEYS = 5000;
@@ -64,7 +68,8 @@ function recordFailure(email, ip) {
   for (const key of keysFor(email, ip)) {
     const row = prune(entry(key), now);
     row.times.push(now);
-    if (row.times.length >= MAX_FAILS) {
+    const limit = key.startsWith('ip:') ? IP_MAX_FAILS : MAX_FAILS;
+    if (row.times.length >= limit) {
       row.blockedUntil = now + BLOCK_MS;
       row.times = [];
       end = Math.max(end, row.blockedUntil);
@@ -89,4 +94,4 @@ function reset() {
   FAILS.clear();
 }
 
-module.exports = { blockEnd, recordFailure, clearFailures, waitMessage, reset, MAX_FAILS, WINDOW_MS, BLOCK_MS };
+module.exports = { blockEnd, recordFailure, clearFailures, waitMessage, reset, MAX_FAILS, IP_MAX_FAILS, WINDOW_MS, BLOCK_MS };
