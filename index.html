@@ -4677,8 +4677,8 @@ body:not(.officer-mode) #officerSectionBtn
       </p>
       <div style="overflow-x:auto">
        <table style="width:100%;border-collapse:collapse">
-        <thead><tr><th>Name</th><th>Email</th><th>Ward</th></tr></thead>
-        <tbody id="adminOfficersBody"><tr><td colspan="3">Loading…</td></tr></tbody>
+        <thead><tr><th>Name</th><th>Email</th><th>Ward</th><th>Password</th></tr></thead>
+        <tbody id="adminOfficersBody"><tr><td colspan="4">Loading…</td></tr></tbody>
        </table>
       </div>
      </div>
@@ -5839,6 +5839,97 @@ body:not(.officer-mode) #officerSectionBtn
        </dd>
       </div>
      </dl>
+     <!-- Account settings. Each role edits only its own account. -->
+     <div class="ds-account-block">
+      <h3>
+       Account settings
+      </h3>
+      <form id="accountForm" novalidate="">
+       <label class="ds-label" for="accountName">
+        Full name
+       </label>
+       <input autocomplete="name" class="ds-input" id="accountName" type="text"/>
+       <p class="ds-field-error" id="accountNameError" role="alert">
+       </p>
+       <label class="ds-label" for="accountEmail">
+        Email
+       </label>
+       <input aria-readonly="true" class="ds-input" id="accountEmail" readonly="" type="email"/>
+       <p class="ds-muted" style="margin:4px 0 10px">
+        Your email is your login name and cannot change.
+       </p>
+       <label class="ds-label" for="accountPhone">
+        Phone
+       </label>
+       <input autocomplete="tel" class="ds-input" id="accountPhone" inputmode="numeric" maxlength="10" type="tel"/>
+       <p class="ds-field-error" id="accountPhoneError" role="alert">
+       </p>
+       <label class="ds-label" for="accountWard">
+        Ward
+       </label>
+       <select class="ds-input" id="accountWard">
+        <option value="">
+         No ward
+        </option>
+        <option>
+         Ward 12 — Civil Lines
+        </option>
+        <option>
+         Ward 8 — Swaroop Nagar
+        </option>
+        <option>
+         Ward 4 — Kidwai Nagar
+        </option>
+        <option>
+         Ward 17 — Kalyanpur
+        </option>
+       </select>
+       <p class="ds-field-error" id="accountWardError" role="alert">
+       </p>
+       <p class="ds-account-msg" id="accountMsg" role="status">
+       </p>
+       <button class="ds-btn ds-btn--primary ds-account-submit" id="accountSaveBtn" type="submit">
+        Save changes
+       </button>
+      </form>
+     </div>
+     <div class="ds-account-block">
+      <h3>
+       Change password
+      </h3>
+      <form id="passwordForm" novalidate="">
+       <input autocomplete="username" hidden="" id="passwordFormUser" type="text"/>
+       <label class="ds-label" for="currentPassword">
+        Current password
+       </label>
+       <div class="password-wrapper">
+        <input autocomplete="current-password" class="ds-input" id="currentPassword" type="password"/>
+        <span aria-label="Show password" class="toggle-password" id="toggleCurrentPassword" role="button" tabindex="0" title="Toggle visibility">
+        </span>
+       </div>
+       <label class="ds-label" for="newPassword" style="margin-top:10px">
+        New password
+       </label>
+       <div class="password-wrapper">
+        <input autocomplete="new-password" class="ds-input" id="newPassword" type="password"/>
+        <span aria-label="Show password" class="toggle-password" id="toggleNewPassword" role="button" tabindex="0" title="Toggle visibility">
+        </span>
+       </div>
+       <label class="ds-label" for="confirmNewPassword" style="margin-top:10px">
+        Confirm new password
+       </label>
+       <div class="password-wrapper">
+        <input autocomplete="new-password" class="ds-input" id="confirmNewPassword" type="password"/>
+        <span aria-label="Show password" class="toggle-password" id="toggleConfirmNewPassword" role="button" tabindex="0" title="Toggle visibility">
+        </span>
+       </div>
+       <p class="ds-account-msg" id="passwordMsg" role="status">
+       </p>
+       <button class="ds-btn ds-btn--primary ds-account-submit" id="passwordSaveBtn" type="submit">
+        Update password
+       </button>
+      </form>
+     </div>
      <button class="ds-btn ds-btn--secondary ds-profile-logout" id="profileLogout" type="button">
       Log out
      </button>
@@ -8887,17 +8978,59 @@ body.officer-mode #emergencyNavBtn
     // server error from the previous screen.
     const user=municipalApi.user()||{};
     if(!municipalApi.token()||user.role!=='admin'){
-      body.innerHTML='<tr><td colspan="3">Sign in as admin to see officers.</td></tr>';
+      body.innerHTML='<tr><td colspan="4">Sign in as admin to see officers.</td></tr>';
       return;
     }
     try{
       const data=await municipalApi.request('/api/admin/officers');
       const rows=data.officers||[];
-      body.innerHTML=rows.length?rows.map(o=>'<tr><td>'+esc(o.name)+'</td><td>'+esc(o.email)+'</td><td>'+esc(o.ward||'—')+'</td></tr>').join(''):'<tr><td colspan="3">No officers yet.</td></tr>';
+      // The reset button opens one editable row. The password is never shown here.
+      body.innerHTML=rows.length?rows.map(o=>'<tr><td>'+esc(o.name)+'</td><td>'+esc(o.email)+'</td><td>'+esc(o.ward||'—')+'</td>'
+        +'<td><button class="ds-btn ds-btn--secondary" data-reset-officer="'+esc(o.id)+'" style="min-height:34px;padding:5px 10px;font-size:12px" type="button">Reset password</button></td></tr>').join(''):'<tr><td colspan="4">No officers yet.</td></tr>';
     }catch(err){
-      body.innerHTML='<tr><td colspan="3">'+esc(err.message||'Cannot load officers.')+'</td></tr>';
+      body.innerHTML='<tr><td colspan="4">'+esc(err.message||'Cannot load officers.')+'</td></tr>';
     }
   }
+
+  // One click opens a small row with a new password field. Save sends PATCH
+  // /api/admin/officers/:id, which only an admin may call.
+  document.getElementById('adminOfficersBody').addEventListener('click',async function(e){
+    const btn=e.target.closest('[data-reset-officer]');
+    if(btn){
+      const row=btn.closest('tr');
+      const id=btn.getAttribute('data-reset-officer');
+      const name=row.children[0].textContent;
+      row.innerHTML='<td colspan="4"><form class="ds-reset-form" onsubmit="return false" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+        +'<input class="ds-input" data-reset-input placeholder="New password for '+esc(name)+'" type="password" style="flex:1;min-width:180px"/>'
+        +'<button class="ds-btn ds-btn--primary" data-reset-name="'+esc(name)+'" data-reset-save="'+esc(id)+'" style="min-height:34px;padding:5px 12px;font-size:12px" type="button">Save</button>'
+        +'<button class="ds-btn ds-btn--secondary" data-reset-cancel type="button" style="min-height:34px;padding:5px 12px;font-size:12px">Cancel</button>'
+        +'<span class="ds-muted" data-reset-msg role="status"></span></form></td>';
+      const input=row.querySelector('[data-reset-input]');
+      if(input)input.focus();
+      return;
+    }
+    if(e.target.closest('[data-reset-cancel]')){loadOfficers();return;}
+    const save=e.target.closest('[data-reset-save]');
+    if(!save)return;
+    const cell=save.closest('td');
+    const input=cell.querySelector('[data-reset-input]');
+    const note=cell.querySelector('[data-reset-msg]');
+    const password=input?input.value:'';
+    const officerName=save.getAttribute('data-reset-name')||'this officer';
+    if(password.length<8||!/[A-Za-z]/.test(password)||!/[0-9]/.test(password)){
+      note.textContent='Use 8 or more characters with a letter and a number.';
+      return;
+    }
+    save.disabled=true;
+    try{
+      await municipalApi.request('/api/admin/officers/'+encodeURIComponent(save.getAttribute('data-reset-save')),{method:'PATCH',body:{password:password}});
+      msg.textContent='Password updated for '+officerName+'.';
+      loadOfficers();
+    }catch(err){
+      note.textContent=err.message||'Could not reset the password.';
+      save.disabled=false;
+    }
+  });
   form.addEventListener('submit',async function(e){
     e.preventDefault();
     msg.textContent='';
@@ -11259,6 +11392,62 @@ body.ds-shell #userWardMap .ward-label
   width:100%;
   min-height:48px
 }
+/* Account settings sit inside the profile card, in the same dark design. */
+.ds-account-block
+{
+  margin:0 0 16px;
+  padding:14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.ds-account-block h3
+{
+  margin:0 0 12px;
+  color:var(--ds-text);
+  font-size:14px
+}
+.ds-account-block .ds-label
+{
+  margin-top:10px
+}
+.ds-account-block .ds-label:first-of-type
+{
+  margin-top:0
+}
+.ds-account-block .ds-input[readonly]
+{
+  color:var(--ds-muted)
+}
+.ds-field-error
+{
+  min-height:14px;
+  margin:4px 0 0;
+  color:#f87171;
+  font-size:12px
+}
+.ds-account-msg
+{
+  min-height:16px;
+  margin:8px 0 0;
+  color:var(--ds-muted);
+  font-size:12px
+}
+.ds-account-msg.is-success
+{
+  color:var(--ds-primary);
+  font-weight:700
+}
+.ds-account-msg.is-error
+{
+  color:#f87171;
+  font-weight:700
+}
+.ds-account-submit
+{
+  width:100%;
+  margin-top:6px
+}
 @media(min-width:601px)
 {
   .ds-profile-grid
@@ -11994,6 +12183,25 @@ body.ds-shell #userWardMap .ward-label
     return isNaN(d.getTime())?'—':window.dsDate(v);
   }
 
+  // Put a saved name into the header, the profile card and the saved session.
+  // Runs after a save, so the page does not need a reload.
+  function paintAccount(user){
+    const name=String(user.name||'').trim()||'Citizen';
+    const first=name.charAt(0).toUpperCase();
+    document.getElementById('userName').textContent=name;
+    document.getElementById('userAvatar').textContent=first;
+    document.getElementById('profileDisplayName').textContent=name;
+    document.getElementById('profileFallback').textContent=first;
+    set('profileName',name);
+    set('profilePhone',user.phone);
+    set('profileWard',user.ward||'—');
+    // The officer page shows the same account in its own card.
+    const officerName=document.getElementById('officerProfileName');
+    if(officerName)officerName.textContent=name;
+    const saved=(window.municipalApi.user&&window.municipalApi.user())||{};
+    window.municipalApi.setSession(Object.assign({},saved,{name:name,phone:user.phone||null,ward:user.ward||null}),window.municipalApi.token());
+  }
+
   async function fill(){
     let user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
     try{
@@ -12010,19 +12218,94 @@ body.ds-shell #userWardMap .ward-label
     document.getElementById('profileDisplayName').textContent=name;
     document.getElementById('profileDisplayEmail').textContent=user.email||'';
     document.getElementById('profileFallback').textContent=name.charAt(0).toUpperCase();
-    // The ward comes from the newest complaint, because the user table has no ward.
-    set('profileWard','—');
+    set('profileWard',user.ward||'—');
+    // Fill the settings form with the stored values. The email stays read-only.
+    document.getElementById('accountName').value=user.name||'';
+    document.getElementById('accountEmail').value=user.email||'';
+    document.getElementById('passwordFormUser').value=user.email||'';
+    document.getElementById('accountPhone').value=user.phone||'';
+    const wardSelect=document.getElementById('accountWard');
+    wardSelect.value=user.ward||'';
+    // Older accounts have no ward on the user row. Show the newest complaint ward.
+    if(!user.ward){
+      try{
+        const data=await window.municipalApi.request('/api/complaints');
+        const first=(data.complaints||[])[0];
+        if(first&&first.ward)set('profileWard',first.ward);
+      }catch(err){}
+    }
+  }
+
+  // Save name, phone and ward. The client checks first, the server checks again.
+  document.getElementById('accountForm').addEventListener('submit',async function(e){
+    e.preventDefault();
+    ['accountNameError','accountPhoneError','accountWardError'].forEach(function(id){document.getElementById(id).textContent='';});
+    const msg=document.getElementById('accountMsg');
+    msg.textContent='';msg.className='ds-account-msg';
+    const name=document.getElementById('accountName').value.trim();
+    const phone=document.getElementById('accountPhone').value.trim();
+    const ward=document.getElementById('accountWard').value;
+    let ok=true;
+    if(!/^[A-Za-z ]{2,60}$/.test(name)){document.getElementById('accountNameError').textContent='Name must be 2 to 60 letters and spaces.';ok=false;}
+    if(phone&&!/^\d{10}$/.test(phone)){document.getElementById('accountPhoneError').textContent='Phone must be exactly 10 digits.';ok=false;}
+    if(!ok)return;
+    const btn=document.getElementById('accountSaveBtn');
+    btn.disabled=true;
     try{
-      const data=await window.municipalApi.request('/api/complaints');
-      const first=(data.complaints||[])[0];
-      if(first&&first.ward)set('profileWard',first.ward);
-    }catch(err){}
+      const data=await window.municipalApi.request('/api/me',{method:'PATCH',body:{name:name,phone:phone,ward:ward}});
+      paintAccount(data.user||{name:name,phone:phone,ward:ward});
+      msg.className='ds-account-msg is-success';
+      msg.textContent='Account updated.';
+    }catch(err){
+      if(err.fields){
+        if(err.fields.name)document.getElementById('accountNameError').textContent=err.fields.name;
+        if(err.fields.phone)document.getElementById('accountPhoneError').textContent=err.fields.phone;
+        if(err.fields.ward)document.getElementById('accountWardError').textContent=err.fields.ward;
+      }
+      msg.className='ds-account-msg is-error';
+      msg.textContent=err.message||'Could not save your changes.';
+    }
+    btn.disabled=false;
+  });
+
+  // Change the password. The session stays valid, so the user is not logged out.
+  document.getElementById('passwordForm').addEventListener('submit',async function(e){
+    e.preventDefault();
+    const form=e.target;
+    const msg=document.getElementById('passwordMsg');
+    msg.textContent='';msg.className='ds-account-msg';
+    const currentPassword=document.getElementById('currentPassword').value;
+    const newPassword=document.getElementById('newPassword').value;
+    const confirmPassword=document.getElementById('confirmNewPassword').value;
+    if(!currentPassword){msg.className='ds-account-msg is-error';msg.textContent='Enter your current password.';return;}
+    if(newPassword.length<8){msg.className='ds-account-msg is-error';msg.textContent='Use at least 8 characters.';return;}
+    if(newPassword!==confirmPassword){msg.className='ds-account-msg is-error';msg.textContent='The new passwords do not match.';return;}
+    const btn=document.getElementById('passwordSaveBtn');
+    btn.disabled=true;
+    try{
+      await window.municipalApi.request('/api/me/password',{method:'POST',body:{currentPassword:currentPassword,newPassword:newPassword,confirmPassword:confirmPassword}});
+      form.reset();
+      msg.className='ds-account-msg is-success';
+      msg.textContent='Password updated.';
+    }catch(err){
+      msg.className='ds-account-msg is-error';
+      msg.textContent=err.message||'Could not update the password.';
+    }
+    btn.disabled=false;
+  });
+
+  // Same show/hide control as the login form.
+  if(typeof attachToggle==='function'){
+    attachToggle('toggleCurrentPassword','currentPassword');
+    attachToggle('toggleNewPassword','newPassword');
+    attachToggle('toggleConfirmNewPassword','confirmNewPassword');
   }
 
   openBtn.addEventListener('click',()=>{
     const user=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
     if(!user){if(typeof toast==='function')toast('Please log in to see your profile.');return;}
     modal.classList.add('open');
+    document.getElementById('passwordMsg').textContent='';
     fill();
   });
   document.getElementById('profileLogout').addEventListener('click',()=>{
