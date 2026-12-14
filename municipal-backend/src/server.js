@@ -478,7 +478,10 @@ app.get('/api/complaints/admin/export.csv', requireAuth, requireRole('admin'), a
         day(complaint.last_update)
       ].map(csvCell).join(','));
     }
-    const stamp = new Date().toISOString().slice(0, 10);
+    // Use the Indian date, so the file shows today even just after midnight.
+    const stamp = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
     res.set('Content-Type', 'text/csv; charset=utf-8');
     res.set('Content-Disposition', 'attachment; filename="complaints-' + stamp + '.csv"');
     // The byte order mark helps Excel read the em dash in a ward name.

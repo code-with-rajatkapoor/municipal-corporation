@@ -13545,7 +13545,8 @@ body.ds-shell #userWardMap .ward-label
       const href=URL.createObjectURL(blob);
       const link=document.createElement('a');
       link.href=href;
-      link.download='complaints-'+new Date().toISOString().slice(0,10)+'.csv';
+      // The Indian date, so the name matches the server near midnight.
+      link.download='complaints-'+new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+'.csv';
       document.body.appendChild(link);
       link.click();
       link.remove();
