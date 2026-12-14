@@ -388,6 +388,106 @@ app.get('/api/complaints', requireAuth, async (req, res, next) => {
   }
 });
 
+// Filters for the admin complaint table. Every value is optional, so an empty
+// query string simply returns every complaint.
+const adminFilterSchema = z.object({
+  q: z.string().trim().max(80, 'Search text is too long.').optional(),
+  status: z.enum(['Pending', 'In Progress', 'Resolved', 'Rejected'], { errorMap: () => ({ message: 'Choose a valid status.' }) }).optional(),
+  ward: z.enum(COMPLAINT_WARDS, { errorMap: () => ({ message: 'Choose a valid ward.' }) }).optional(),
+  category: z.enum(COMPLAINT_CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category.' }) }).optional(),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-01.').optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-01.').optional()
+});
+
+function parseAdminFilters(query) {
+  const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  const raw = {};
+  for (const key of ['q', 'status', 'ward', 'category', 'from', 'to']) {
+    const value = text(query[key]);
+    if (value) raw[key] = value;
+  }
+  const result = adminFilterSchema.safeParse(raw);
+  if (!result.success) {
+    return { error: result.error.issues[0].message };
+  }
+  const filters = result.data;
+  if (filters.from && filters.to && filters.from > filters.to) {
+    return { error: 'The From date must be before the To date.' };
+  }
+  return { filters };
+}
+
+// The admin table reads one page here. It never asks for the whole table.
+app.get('/api/complaints/admin', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    const parsed = parseAdminFilters(req.query);
+    if (parsed.error) {
+      return res.status(400).json({ ok: false, error: parsed.error });
+    }
+    const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
+    const pageSize = 20;
+    const result = await db.adminComplaints({
+      ...parsed.filters,
+      limit: pageSize,
+      offset: (page - 1) * pageSize
+    });
+    res.status(200).json({
+      ok: true,
+      complaints: result.complaints,
+      total: result.total,
+      allTotal: result.allTotal,
+      page,
+      pageSize
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Escape one CSV value. Text fields are quoted, so a comma in an address does
+// not break the file and a phone number stays text.
+function csvCell(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+// CSV of the current filter, for the admin only.
+app.get('/api/complaints/admin/export.csv', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    const parsed = parseAdminFilters(req.query);
+    if (parsed.error) {
+      return res.status(400).json({ ok: false, error: parsed.error });
+    }
+    const result = await db.adminComplaints({ ...parsed.filters, limit: 100000, offset: 0, history: false });
+    const day = (value) => (value ? String(value).slice(0, 10) : '');
+    const lines = [[
+      'Complaint Code', 'Title', 'Category', 'Ward', 'Address', 'Status',
+      'Citizen Name', 'Citizen Phone', 'Created Date', 'Last Update'
+    ].map(csvCell).join(',')];
+    for (const complaint of result.complaints) {
+      lines.push([
+        complaint.complaint_code,
+        complaint.title,
+        complaint.category,
+        complaint.ward,
+        complaint.address,
+        complaint.status,
+        complaint.citizen_name,
+        complaint.citizen_phone,
+        day(complaint.created_at),
+        day(complaint.last_update)
+      ].map(csvCell).join(','));
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', 'attachment; filename="complaints-' + stamp + '.csv"');
+    // The byte order mark helps Excel read the em dash in a ward name.
+    res.status(200).send('\uFEFF' + lines.join('\r\n') + '\r\n');
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'admin'), async (req, res, next) => {
   try {
     const { id } = req.params;
