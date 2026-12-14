@@ -19,6 +19,7 @@ const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB) > 0 ? Number(process.env
 // page and the API from one address, so it needs no entry here.
 const CORS_ORIGINS = [
   'https://code-with-rajatkapoor.github.io',
+  'https://municipal-corporation-byteamdebuggers.netlify.app',
   'http://localhost:4000',
   'http://localhost:5500',
   'http://127.0.0.1:5500'
