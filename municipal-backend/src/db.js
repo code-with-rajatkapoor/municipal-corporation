@@ -1,4 +1,4 @@
-const Database = require('better-sqlite3');
+const { createClient } = require('@libsql/client');
 const path = require('path');
 const fs = require('fs');
 const bcrypt = require('bcryptjs');
@@ -11,21 +11,55 @@ if (!process.env.JWT_SECRET) {
 }
 const JWT_SECRET = process.env.JWT_SECRET;
 
-// Database file comes from DATABASE_FILE. Relative paths are resolved from the backend folder.
-const databaseFile = process.env.DATABASE_FILE || './data/municipal.db';
-const dbPath = path.resolve(__dirname, '..', databaseFile);
+// The database is a libsql database. TURSO_DATABASE_URL points either at a local
+// file (file:./data/municipal.db) or at a hosted database. DATABASE_FILE is still
+// used as the old way to pick a local file.
+function resolveDatabase() {
+  const fromEnv = String(process.env.TURSO_DATABASE_URL || '').trim();
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const file = process.env.DATABASE_FILE || './data/municipal.db';
+  return 'file:' + path.resolve(__dirname, '..', file);
+}
 
-// SQLite cannot create a missing folder, so create it first.
-fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+const databaseUrl = resolveDatabase();
+const isFile = databaseUrl.startsWith('file:');
 
-// Initialize SQLite database
-const db = new Database(dbPath);
+// A local file needs its folder. A hosted database does not.
+if (isFile) {
+  const filePath = databaseUrl.slice('file:'.length);
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+}
 
-// Enable Foreign Keys
-db.pragma('foreign_keys = ON');
+const client = createClient({
+  url: databaseUrl,
+  authToken: process.env.TURSO_AUTH_TOKEN || undefined
+});
 
-// Initialize database schema
-db.exec(`
+// Small wrappers, so every query reads like the old code.
+async function all(sql, args = []) {
+  const result = await client.execute({ sql, args });
+  return result.rows;
+}
+
+async function get(sql, args = []) {
+  const rows = await all(sql, args);
+  return rows[0] || null;
+}
+
+async function run(sql, args = []) {
+  return client.execute({ sql, args });
+}
+
+// libsql may return a bigint id. JSON and JWT need a normal number.
+function insertedId(result) {
+  return Number(result.lastInsertRowid || 0);
+}
+
+// The schema is created once at startup, then small migrations follow.
+async function initDatabase() {
+  await client.executeMultiple(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -111,28 +145,38 @@ db.exec(`
   );
 `);
 
-// Older database files do not have the evidence_urls column yet.
-const complaintColumns = db.prepare('PRAGMA table_info(complaints)').all().map((column) => column.name);
-if (!complaintColumns.includes('evidence_urls')) {
-  db.exec('ALTER TABLE complaints ADD COLUMN evidence_urls TEXT');
-}
+  // A local file is the only place that can hold the foreign key setting.
+  if (isFile) {
+    try {
+      await client.execute('PRAGMA foreign_keys = ON');
+    } catch (err) {
+      // A hosted database may ignore this pragma. The tables still work.
+    }
+  }
 
-// Older database files do not have photo_url on pickups yet.
-const pickupColumns = db.prepare('PRAGMA table_info(pickups)').all().map((column) => column.name);
-if (!pickupColumns.includes('photo_url')) {
-  db.exec('ALTER TABLE pickups ADD COLUMN photo_url TEXT');
-}
+  // Older database files do not have the evidence_urls column yet.
+  const complaintColumns = (await all('PRAGMA table_info(complaints)')).map((column) => column.name);
+  if (!complaintColumns.includes('evidence_urls')) {
+    await client.execute('ALTER TABLE complaints ADD COLUMN evidence_urls TEXT');
+  }
 
-// Older database files do not have ward, department or active on users yet.
-const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
-if (!userColumns.includes('ward')) {
-  db.exec('ALTER TABLE users ADD COLUMN ward TEXT');
-}
-if (!userColumns.includes('department')) {
-  db.exec('ALTER TABLE users ADD COLUMN department TEXT');
-}
-if (!userColumns.includes('active')) {
-  db.exec('ALTER TABLE users ADD COLUMN active INTEGER DEFAULT 1');
+  // Older database files do not have photo_url on pickups yet.
+  const pickupColumns = (await all('PRAGMA table_info(pickups)')).map((column) => column.name);
+  if (!pickupColumns.includes('photo_url')) {
+    await client.execute('ALTER TABLE pickups ADD COLUMN photo_url TEXT');
+  }
+
+  // Older database files do not have ward, department or active on users yet.
+  const userColumns = (await all('PRAGMA table_info(users)')).map((column) => column.name);
+  if (!userColumns.includes('ward')) {
+    await client.execute('ALTER TABLE users ADD COLUMN ward TEXT');
+  }
+  if (!userColumns.includes('department')) {
+    await client.execute('ALTER TABLE users ADD COLUMN department TEXT');
+  }
+  if (!userColumns.includes('active')) {
+    await client.execute('ALTER TABLE users ADD COLUMN active INTEGER DEFAULT 1');
+  }
 }
 
 // --- Authentication Helper Functions ---
@@ -142,19 +186,17 @@ async function registerUser({ name, email, password, phone }) {
 
 async function createUser({ name, email, password, phone, role, ward, department }) {
   const hashedPassword = await bcrypt.hash(password, 10);
-  const stmt = db.prepare(`
+  const info = await run(`
     INSERT INTO users (name, email, password, phone, role, ward, department, active)
     VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-  `);
-  const info = stmt.run(name, email, hashedPassword, phone || null, role || 'citizen', ward || null, department || null);
-  const user = { id: info.lastInsertRowid, name, email, role: role || 'citizen', ward: ward || null, department: department || null };
+  `, [name, email, hashedPassword, phone || null, role || 'citizen', ward || null, department || null]);
+  const user = { id: insertedId(info), name, email, role: role || 'citizen', ward: ward || null, department: department || null };
   const token = jwt.sign({ id: user.id, name: user.name, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
   return { user, token };
 }
 
 async function loginUser({ email, password }) {
-  const stmt = db.prepare('SELECT * FROM users WHERE email = ?');
-  const user = stmt.get(email);
+  const user = await get('SELECT * FROM users WHERE email = ?', [email]);
   if (!user) {
     throw new Error('Invalid email or password.');
   }
@@ -171,7 +213,7 @@ async function loginUser({ email, password }) {
     throw err;
   }
 
-  const userPayload = { id: user.id, name: user.name, email: user.email, role: user.role, ward: user.ward || null, department: user.department || null };
+  const userPayload = { id: Number(user.id), name: user.name, email: user.email, role: user.role, ward: user.ward || null, department: user.department || null };
   const token = jwt.sign(userPayload, JWT_SECRET, { expiresIn: '7d' });
   return { user: userPayload, token };
 }
@@ -181,20 +223,20 @@ function verifyToken(token) {
 }
 
 // The token keeps only id, name, email and role, so the profile reads the row.
-function getUserById(id) {
-  return db.prepare('SELECT id, name, email, phone, role, ward, department, active, created_at FROM users WHERE id = ?').get(id) || null;
+async function getUserById(id) {
+  return get('SELECT id, name, email, phone, role, ward, department, active, created_at FROM users WHERE id = ?', [id]);
 }
 
 // Officers are managed by admins.
-function getOfficers() {
-  return db.prepare('SELECT id, name, email, ward, department, created_at FROM users WHERE role = ? ORDER BY created_at DESC').all('officer');
+async function getOfficers() {
+  return all('SELECT id, name, email, ward, department, created_at FROM users WHERE role = ? ORDER BY created_at DESC', ['officer']);
 }
 
 async function createOfficer({ name, email, password, ward, department }) {
   return createUser({ name, email, password, role: 'officer', ward, department });
 }
 
-function updateOfficer(id, { ward, department, active }) {
+async function updateOfficer(id, { ward, department, active }) {
   const fields = [];
   const params = [];
   if (ward !== undefined) { fields.push('ward = ?'); params.push(ward); }
@@ -202,13 +244,14 @@ function updateOfficer(id, { ward, department, active }) {
   if (active !== undefined) { fields.push('active = ?'); params.push(active ? 1 : 0); }
   if (!fields.length) return getUserById(id);
   params.push(id);
-  db.prepare('UPDATE users SET ' + fields.join(', ') + ' WHERE id = ? AND role = ?').run(...params, 'officer');
+  await run('UPDATE users SET ' + fields.join(', ') + ' WHERE id = ? AND role = ?', params.concat('officer'));
   return getUserById(id);
 }
 
 // Create the first admin from env if none exists. Never hardcode a password.
 async function bootstrapAdmin() {
-  const count = db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin'").get().c;
+  const row = await get("SELECT COUNT(*) c FROM users WHERE role = 'admin'");
+  const count = Number(row ? row.c : 0);
   if (count > 0) return;
   const email = process.env.ADMIN_EMAIL;
   const password = process.env.ADMIN_PASSWORD;
@@ -217,31 +260,31 @@ async function bootstrapAdmin() {
     return;
   }
   const hashed = await bcrypt.hash(password, 10);
-  const info = db.prepare('INSERT INTO users (name, email, password, role, active) VALUES (?, ?, ?, ?, 1)').run('Admin', email, hashed, 'admin');
-  console.log('Created admin user:', email, '(id ' + info.lastInsertRowid + ')');
+  const info = await run('INSERT INTO users (name, email, password, role, active) VALUES (?, ?, ?, ?, 1)', ['Admin', email, hashed, 'admin']);
+  console.log('Created admin user:', email, '(id ' + insertedId(info) + ')');
 }
 
 // --- Complaint Helper Functions ---
 // Status changes are kept in complaint_status_history, oldest first.
-function getStatusHistory(complaintId) {
-  return db.prepare(`
+async function getStatusHistory(complaintId) {
+  return all(`
     SELECT status, changed_by, created_at
     FROM complaint_status_history
     WHERE complaint_id = ?
     ORDER BY created_at ASC, id ASC
-  `).all(complaintId);
+  `, [complaintId]);
 }
 
-function addStatusHistory(complaintId, status, changedBy) {
-  db.prepare(`
+async function addStatusHistory(complaintId, status, changedBy) {
+  await run(`
     INSERT INTO complaint_status_history (complaint_id, status, changed_by)
     VALUES (?, ?, ?)
-  `).run(complaintId, status, changedBy || 'System');
+  `, [complaintId, status, changedBy || 'System']);
 }
 
 // A complaint stores all evidence paths as a JSON list. The first path also goes
 // into evidence_url so older code still finds one file.
-function publicComplaint(row) {
+async function publicComplaint(row) {
   if (!row) return row;
   let urls = [];
   if (row.evidence_urls) {
@@ -258,7 +301,7 @@ function publicComplaint(row) {
     ...rest,
     evidence_url: urls[0] || null,
     evidence_urls: urls,
-    status_history: getStatusHistory(row.id)
+    status_history: await getStatusHistory(row.id)
   };
 }
 
@@ -269,13 +312,13 @@ async function createComplaint({ description, category, ward, address, citizenEm
   for (let attempt = 0; attempt < 5; attempt++) {
     const complaintCode = `MCC-${year}-${Math.floor(100000 + Math.random() * 900000)}`;
     try {
-      const stmt = db.prepare(`
+      const info = await run(`
         INSERT INTO complaints (complaint_code, description, category, ward, address, citizen_email, evidence_url, evidence_urls)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      const info = stmt.run(complaintCode, description, category, ward || null, address || null, citizenEmail || null, urls[0] || null, urls.length ? JSON.stringify(urls) : null);
-      addStatusHistory(info.lastInsertRowid, 'Pending', 'System');
-      return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ?').get(info.lastInsertRowid));
+      `, [complaintCode, description, category, ward || null, address || null, citizenEmail || null, urls[0] || null, urls.length ? JSON.stringify(urls) : null]);
+      const newId = insertedId(info);
+      await addStatusHistory(newId, 'Pending', 'System');
+      return publicComplaint(await get('SELECT * FROM complaints WHERE id = ?', [newId]));
     } catch (err) {
       if (!/UNIQUE constraint failed/i.test(err.message || '') || attempt === 4) {
         if (/UNIQUE constraint failed/i.test(err.message || '')) {
@@ -297,51 +340,51 @@ async function getComplaints({ email, role, status, ward } = {}) {
     if (status) { clauses.push('status = ?'); params.push(status); }
     if (ward) { clauses.push('ward = ?'); params.push(ward); }
     const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
-    return db.prepare('SELECT * FROM complaints ' + where + ' ORDER BY created_at DESC').all(...params).map(publicComplaint);
+    const rows = await all('SELECT * FROM complaints ' + where + ' ORDER BY created_at DESC', params);
+    return Promise.all(rows.map(publicComplaint));
   }
   // A citizen only ever sees their own complaints, matched from the token.
-  return db.prepare('SELECT * FROM complaints WHERE citizen_email = ? ORDER BY created_at DESC').all(email).map(publicComplaint);
+  const rows = await all('SELECT * FROM complaints WHERE citizen_email = ? ORDER BY created_at DESC', [email]);
+  return Promise.all(rows.map(publicComplaint));
 }
 
 async function updateComplaintStatus({ id, status, officerResponse, officerId, officerName }) {
-  const before = db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(id, id);
+  const before = await get('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?', [id, id]);
   if (!before) return null;
 
-  const stmt = db.prepare(`
+  await run(`
     UPDATE complaints
     SET status = COALESCE(?, status),
         officer_response = COALESCE(?, officer_response),
         officer_id = COALESCE(?, officer_id)
     WHERE id = ? OR complaint_code = ?
-  `);
-  stmt.run(status || null, officerResponse || null, officerId || null, id, id);
+  `, [status || null, officerResponse || null, officerId || null, id, id]);
 
   const changedTo = String(status || '').trim();
   const sameStatus = changedTo && changedTo.toLowerCase() === String(before.status || '').toLowerCase();
   if (changedTo && !sameStatus) {
-    addStatusHistory(before.id, changedTo, officerName || officerId || 'System');
+    await addStatusHistory(before.id, changedTo, officerName || officerId || 'System');
   }
 
-  return publicComplaint(db.prepare('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?').get(id, id));
+  return publicComplaint(await get('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?', [id, id]));
 }
 
 // --- Pickup Helper Functions ---
 async function schedulePickup({ address, wasteType, scheduledDate, citizenEmail, photoUrl }) {
-  const stmt = db.prepare(`
+  const info = await run(`
     INSERT INTO pickups (address, waste_type, scheduled_date, citizen_email, photo_url)
     VALUES (?, ?, ?, ?, ?)
-  `);
-  const info = stmt.run(address, wasteType, scheduledDate, citizenEmail || null, photoUrl || null);
-  return db.prepare('SELECT * FROM pickups WHERE id = ?').get(info.lastInsertRowid);
+  `, [address, wasteType, scheduledDate, citizenEmail || null, photoUrl || null]);
+  return get('SELECT * FROM pickups WHERE id = ?', [insertedId(info)]);
 }
 
 async function getPickups(email, role) {
   // Officers and admins see every pickup request.
   if (role === 'officer' || role === 'admin') {
-    return db.prepare('SELECT * FROM pickups ORDER BY created_at DESC').all();
+    return all('SELECT * FROM pickups ORDER BY created_at DESC');
   }
   // A citizen only sees their own pickup requests.
-  return db.prepare('SELECT * FROM pickups WHERE citizen_email = ? ORDER BY created_at DESC').all(email);
+  return all('SELECT * FROM pickups WHERE citizen_email = ? ORDER BY created_at DESC', [email]);
 }
 
 // Admin analytics: one object with counts, ward/category splits, average resolve time and a 7-day series.
@@ -350,28 +393,29 @@ async function getAdminStats() {
   const STATUSES = ['Pending', 'In Progress', 'Resolved', 'Rejected'];
 
   // Total is the real row count, not the length of a filtered list.
-  const total = db.prepare('SELECT COUNT(*) AS count FROM complaints').get().count;
+  const totalRow = await get('SELECT COUNT(*) AS count FROM complaints');
+  const total = Number(totalRow ? totalRow.count : 0);
 
   // Counts per status, filled to zero for every status the app uses.
   const byStatus = Object.fromEntries(STATUSES.map((status) => [status, 0]));
-  for (const row of db.prepare('SELECT status, COUNT(*) AS count FROM complaints GROUP BY status').all()) {
+  for (const row of await all('SELECT status, COUNT(*) AS count FROM complaints GROUP BY status')) {
     if (Object.prototype.hasOwnProperty.call(byStatus, row.status)) {
-      byStatus[row.status] = row.count;
+      byStatus[row.status] = Number(row.count);
     }
   }
 
   // Counts per ward and per category, from SQL aggregates.
   const byWard = {};
-  for (const row of db.prepare("SELECT COALESCE(NULLIF(ward, ''), 'Not given') AS ward, COUNT(*) AS count FROM complaints GROUP BY ward").all()) {
-    byWard[row.ward] = row.count;
+  for (const row of await all("SELECT COALESCE(NULLIF(ward, ''), 'Not given') AS ward, COUNT(*) AS count FROM complaints GROUP BY ward")) {
+    byWard[row.ward] = Number(row.count);
   }
   const byCategory = {};
-  for (const row of db.prepare("SELECT COALESCE(NULLIF(category, ''), 'Other') AS category, COUNT(*) AS count FROM complaints GROUP BY category").all()) {
-    byCategory[row.category] = row.count;
+  for (const row of await all("SELECT COALESCE(NULLIF(category, ''), 'Other') AS category, COUNT(*) AS count FROM complaints GROUP BY category")) {
+    byCategory[row.category] = Number(row.count);
   }
 
   // Average time from created to the moment the status became Resolved, from status history.
-  const avgRow = db.prepare(`
+  const avgRow = await get(`
     SELECT AVG(julianday(rh.created_at) - julianday(c.created_at)) AS avg_days
     FROM complaints c
     JOIN (
@@ -381,17 +425,17 @@ async function getAdminStats() {
       GROUP BY complaint_id
     ) rh ON rh.complaint_id = c.id
     WHERE c.status = 'Resolved'
-  `).get();
+  `);
   const avgResolveDays = avgRow && avgRow.avg_days !== null ? Number(avgRow.avg_days) : null;
 
   // Count of complaints created on each of the last 7 days.
-  const dayRows = db.prepare(`
+  const dayRows = await all(`
     SELECT date(created_at) AS d, COUNT(*) AS count
     FROM complaints
     WHERE date(created_at) >= date('now', '-6 days')
     GROUP BY date(created_at)
-  `).all();
-  const dayMap = new Map(dayRows.map((row) => [row.d, row.count]));
+  `);
+  const dayMap = new Map(dayRows.map((row) => [row.d, Number(row.count)]));
   const last7Days = [];
   const now = new Date();
   for (let i = 6; i >= 0; i--) {
@@ -405,91 +449,101 @@ async function getAdminStats() {
 }
 
 // --- Feedback on resolved complaints ---
-function addFeedback({ complaintId, citizenEmail, rating, comment }) {
-  const stmt = db.prepare(`
+async function addFeedback({ complaintId, citizenEmail, rating, comment }) {
+  const info = await run(`
     INSERT INTO complaint_feedback (complaint_id, citizen_email, rating, comment)
     VALUES (?, ?, ?, ?)
-  `);
-  const info = stmt.run(complaintId, citizenEmail, rating, comment || null);
-  return db.prepare('SELECT * FROM complaint_feedback WHERE id = ?').get(info.lastInsertRowid);
+  `, [complaintId, citizenEmail, rating, comment || null]);
+  return get('SELECT * FROM complaint_feedback WHERE id = ?', [insertedId(info)]);
 }
 
-function getFeedback(complaintId) {
-  return db.prepare('SELECT * FROM complaint_feedback WHERE complaint_id = ?').get(complaintId) || null;
+async function getFeedback(complaintId) {
+  return get('SELECT * FROM complaint_feedback WHERE complaint_id = ?', [complaintId]);
 }
 
 // --- Correction requests ---
-function addCorrection({ complaintId, citizenEmail, message }) {
-  const stmt = db.prepare(`
+async function addCorrection({ complaintId, citizenEmail, message }) {
+  const info = await run(`
     INSERT INTO correction_requests (complaint_id, citizen_email, message)
     VALUES (?, ?, ?)
-  `);
-  const info = stmt.run(complaintId, citizenEmail, message);
-  return db.prepare('SELECT * FROM correction_requests WHERE id = ?').get(info.lastInsertRowid);
+  `, [complaintId, citizenEmail, message]);
+  return get('SELECT * FROM correction_requests WHERE id = ?', [insertedId(info)]);
 }
 
-function getCorrections({ citizenEmail, all }) {
-  if (all) {
-    return db.prepare('SELECT * FROM correction_requests ORDER BY created_at DESC').all();
+async function getCorrections({ citizenEmail, all: allRows }) {
+  if (allRows) {
+    return all('SELECT * FROM correction_requests ORDER BY created_at DESC');
   }
-  return db.prepare('SELECT * FROM correction_requests WHERE citizen_email = ? ORDER BY created_at DESC').all(citizenEmail);
+  return all('SELECT * FROM correction_requests WHERE citizen_email = ? ORDER BY created_at DESC', [citizenEmail]);
 }
 
-function updateCorrection(id, { status, adminNote }) {
+async function updateCorrection(id, { status, adminNote }) {
   const fields = [];
   const params = [];
   if (status !== undefined) { fields.push('status = ?'); params.push(status); }
   if (adminNote !== undefined) { fields.push('admin_note = ?'); params.push(adminNote); }
-  if (!fields.length) return db.prepare('SELECT * FROM correction_requests WHERE id = ?').get(id);
+  if (!fields.length) return get('SELECT * FROM correction_requests WHERE id = ?', [id]);
   params.push(id);
-  db.prepare('UPDATE correction_requests SET ' + fields.join(', ') + ' WHERE id = ?').run(...params);
-  return db.prepare('SELECT * FROM correction_requests WHERE id = ?').get(id);
+  await run('UPDATE correction_requests SET ' + fields.join(', ') + ' WHERE id = ?', params);
+  return get('SELECT * FROM correction_requests WHERE id = ?', [id]);
 }
 
 // --- Officer replies ---
-function addReply({ complaintId, officerEmail, officerName, message }) {
-  const stmt = db.prepare(`
+async function addReply({ complaintId, officerEmail, officerName, message }) {
+  const info = await run(`
     INSERT INTO officer_replies (complaint_id, officer_email, officer_name, message)
     VALUES (?, ?, ?, ?)
-  `);
-  const info = stmt.run(complaintId, officerEmail, officerName || null, message);
+  `, [complaintId, officerEmail, officerName || null, message]);
   // Keep officer_response as the latest reply on the complaint.
-  db.prepare('UPDATE complaints SET officer_response = ? WHERE id = ?').run(message, complaintId);
-  return db.prepare('SELECT * FROM officer_replies WHERE id = ?').get(info.lastInsertRowid);
+  await run('UPDATE complaints SET officer_response = ? WHERE id = ?', [message, complaintId]);
+  return get('SELECT * FROM officer_replies WHERE id = ?', [insertedId(info)]);
 }
 
-function getReplies(complaintId) {
-  return db.prepare('SELECT * FROM officer_replies WHERE complaint_id = ? ORDER BY created_at ASC').all(complaintId);
+async function getReplies(complaintId) {
+  return all('SELECT * FROM officer_replies WHERE complaint_id = ? ORDER BY created_at ASC', [complaintId]);
 }
 
 // --- Announcements ---
 // The public list shows only active announcements, newest first, at most 30.
-function getAnnouncements() {
-  return db.prepare('SELECT * FROM announcements WHERE active = 1 ORDER BY published_at DESC, id DESC LIMIT 30').all();
+async function getAnnouncements() {
+  return all('SELECT * FROM announcements WHERE active = 1 ORDER BY published_at DESC, id DESC LIMIT 30');
 }
 
-function createAnnouncement({ title, body, category, authorEmail }) {
-  const info = db.prepare('INSERT INTO announcements (title, body, category, author_email, active) VALUES (?, ?, ?, ?, 1)').run(title, body, category, authorEmail || null);
-  return db.prepare('SELECT * FROM announcements WHERE id = ?').get(info.lastInsertRowid);
+async function createAnnouncement({ title, body, category, authorEmail }) {
+  const info = await run('INSERT INTO announcements (title, body, category, author_email, active) VALUES (?, ?, ?, ?, 1)', [title, body, category, authorEmail || null]);
+  return get('SELECT * FROM announcements WHERE id = ?', [insertedId(info)]);
 }
 
-function updateAnnouncement(id, { title, body, category, active }) {
+async function updateAnnouncement(id, { title, body, category, active }) {
   const fields = [];
   const params = [];
   if (title !== undefined) { fields.push('title = ?'); params.push(title); }
   if (body !== undefined) { fields.push('body = ?'); params.push(body); }
   if (category !== undefined) { fields.push('category = ?'); params.push(category); }
   if (active !== undefined) { fields.push('active = ?'); params.push(active ? 1 : 0); }
-  if (!fields.length) return db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+  if (!fields.length) return get('SELECT * FROM announcements WHERE id = ?', [id]);
   params.push(id);
-  db.prepare('UPDATE announcements SET ' + fields.join(', ') + ' WHERE id = ?').run(...params);
-  return db.prepare('SELECT * FROM announcements WHERE id = ?').get(id);
+  await run('UPDATE announcements SET ' + fields.join(', ') + ' WHERE id = ?', params);
+  return get('SELECT * FROM announcements WHERE id = ?', [id]);
 }
+
+// A tiny async stand-in for the old prepare().get()/.all()/.run() calls in server.js.
+const db = {
+  prepare(sql) {
+    return {
+      get: (...params) => get(sql, params),
+      all: (...params) => all(sql, params),
+      run: (...params) => run(sql, params)
+    };
+  }
+};
 
 // Export database instance and helper functions required by server.js
 module.exports = {
   db,
-  dbPath,
+  dbPath: databaseUrl,
+  databaseUrl,
+  initDatabase,
   registerUser,
   loginUser,
   verifyToken,
