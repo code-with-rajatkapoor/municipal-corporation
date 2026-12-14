@@ -2418,8 +2418,19 @@ window.municipalApi={
     }
     let data={};
     try{data=await res.json();}catch(e){}
-    if(res.status===401){window.municipalApi.clearSession();}
-    if(!res.ok||data.ok===false){const err=new Error(data.error||('Request failed ('+res.status+')'));if(data.fields)err.fields=data.fields;throw err;}
+    // A 401 ends the session: clear it, show the login once and never retry it.
+    if(res.status===401){
+      const hadToken=Boolean(this.token());
+      this.clearSession();
+      if(hadToken&&typeof window.onSessionEnded==='function')window.onSessionEnded();
+    }
+    if(!res.ok||data.ok===false){
+      const err=new Error(data.error||('Request failed ('+res.status+')'));
+      err.status=res.status;
+      err.session=res.status===401;
+      if(data.fields)err.fields=data.fields;
+      throw err;
+    }
     return data;
   }
 };
@@ -6809,6 +6820,8 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       }
       updateStats(list);
     }catch(err){
+      // A 401 already sent the person to login. Do not show a second message.
+      if(err&&err.session)return;
       const text=(err&&err.message)?err.message:'Cannot load complaints.';
       statsUnknown();
       const retry=()=>{
@@ -10373,6 +10386,8 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
         }
       }catch(e){console.error('Corrections list failed:',e);}
     }catch(err){
+      // A 401 already sent the person to login.
+      if(err&&err.session)return;
       const text=(err&&err.message)?err.message:'Cannot load complaints.';
       ['officerComplaintList','adminComplaintList'].forEach(id=>{
         const box=document.getElementById(id);
@@ -10521,6 +10536,21 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     const email=document.getElementById('login-email');
     if(email)email.focus();
   };
+  // An old or invalid token lands here once. The message is not repeated.
+  let sessionNoticeShown=false;
+  window.onSessionEnded=function(){
+    if(sessionNoticeShown)return;
+    sessionNoticeShown=true;
+    window.municipalGoLogin();
+    const box=document.getElementById('loginError');
+    if(box){
+      box.textContent='Your session ended. Please sign in again.';
+      box.style.display='block';
+      box.style.background='';
+      box.style.borderColor='';
+      box.style.color='';
+    }
+  };
   // The free server sleeps, so a slow answer means it is waking, not that the
   // session or the password is bad.
   function wakeNote(kind){
@@ -10528,15 +10558,32 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
       ?'The server is waking up. This can take up to a minute…'
       :'The server is still waking up. Trying again…');
   }
+  // A token we can read, and that has not expired, is worth one server check.
+  function tokenLooksValid(token){
+    try{
+      const part=String(token).split('.')[1]||'';
+      const payload=JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/')));
+      return !payload.exp||payload.exp*1000>Date.now();
+    }catch(e){return false;}
+  }
   // Ask the server who this token belongs to.
   async function checkToken(){
     const token=municipalApi.token();
     if(!token)return {ok:false};
+    // An old or damaged token needs no request: go to login with one message.
+    if(!tokenLooksValid(token)){
+      municipalApi.clearSession();
+      return {ok:false,ended:true};
+    }
     try{
       const res=await wakeFetch(API_BASE+'/api/me',{headers:{Authorization:'Bearer '+token}},wakeNote);
       // A server error means the API is not working, so say so instead of asking for a login.
       if(res.status>=500)return {ok:false,network:true};
-      // The server answered, so a bad or expired token means: show login.
+      // The server answered, so a bad or expired token means: show login once.
+      if(res.status===401){
+        municipalApi.clearSession();
+        return {ok:false,ended:true};
+      }
       if(!res.ok){municipalApi.clearSession();return {ok:false};}
       const data=await res.json();
       if(!data||!data.user){municipalApi.clearSession();return {ok:false};}
@@ -10570,6 +10617,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     const wait=Math.max(0,MIN_SPLASH-(Date.now()-started));
     setTimeout(()=>{
       if(result.ok)startDashboard(municipalApi.user()||{},result.user);
+      else if(result.ended)window.onSessionEnded();
       else showLogin();
       fadeOutSplash();
     },wait);
