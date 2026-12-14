@@ -6549,7 +6549,30 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       window.showComplaintTrack(code);
       return;
     }
-    if(btn.classList.contains('feedback-btn')){document.getElementById('feedbackModal').classList.add('open');return;}
+    if(btn.classList.contains('feedback-btn')){
+      const card=btn.closest('[data-code]');
+      const code=card?card.dataset.code:'';
+      const m=document.getElementById('feedbackModal');
+      // The send button reads this code, so set it before the window opens.
+      m.dataset.complaintId=code;
+      rating=0;
+      document.querySelectorAll('#stars button').forEach(x=>x.classList.remove('on'));
+      const box=document.getElementById('feedbackText');if(box)box.value='';
+      const save=document.getElementById('sendFeedback');
+      if(save){save.disabled=false;save.textContent='Submit Feedback';}
+      m.classList.add('open');
+      if(code){
+        municipalApi.request('/api/complaints/'+encodeURIComponent(code)+'/feedback').then(d=>{
+          if(!d.feedback)return;
+          // Saved feedback opens read only, the same as Track shows it.
+          rating=d.feedback.rating||0;
+          document.querySelectorAll('#stars button').forEach((x,j)=>x.classList.toggle('on',j<rating));
+          if(box)box.value=d.feedback.comment||'';
+          if(save){save.textContent='Feedback saved';save.disabled=true;}
+        }).catch(()=>{});
+      }
+      return;
+    }
     if(btn.classList.contains('edit-complaint-btn')){
       const id=btn.closest('[data-code]').dataset.code;
       document.getElementById('correctionComplaintId').textContent='Complaint: '+id;
