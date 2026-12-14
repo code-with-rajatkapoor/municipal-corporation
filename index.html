@@ -5970,6 +5970,8 @@ officerLoginTab.addEventListener('click',()=>{
  setTimeout(()=>document.getElementById('login-officer-id').focus(),80);
 });
 function launchApp(role='user'){
+ // The guest class belongs to the login screen only.
+ document.body.classList.remove('guest');
  document.querySelector('.portal-wrapper').style.display='none';
  document.getElementById('appShell').classList.add('active');
  if(role==='officer'){
@@ -6058,8 +6060,10 @@ const officerModal=document.getElementById('officerLoginModal');
 const officerIdInput=document.getElementById('officerIdInput');
 const officerIdError=document.getElementById('officerIdError');
 document.getElementById('officerSectionBtn').addEventListener('click',()=>{
- if(!officerVerified){showLoginCard();document.getElementById('officerLoginTab').click();}
- else page('officer');
+ if(officerVerified){page('officer');return;}
+ // A logged-in citizen gets a plain no. The demo officer form is not a real login.
+ if(window.municipalApi&&municipalApi.token()){toast('Staff only. Log in with an officer account to open this area.');return;}
+ showLoginCard();document.getElementById('officerLoginTab').click();
 });
 document.getElementById('verifyOfficer').addEventListener('click',()=>{
  const id=officerIdInput.value.trim().toUpperCase();
@@ -9940,11 +9944,12 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   document.getElementById('dsDrawerOfficer').addEventListener('click',e=>{
     e.preventDefault();
     closeDrawer();
-    // Verified officers go straight in, others get the dark login card.
+    // Verified officers go straight in. Everyone else gets a short no.
     if(document.body.classList.contains('officer-mode')){
       if(typeof page==='function')page('officer');
       return;
     }
+    if(window.municipalApi&&municipalApi.token()){toast('Staff only. Log in with an officer account to open this area.');return;}
     document.getElementById('officerLoginModal').classList.add('open');
   });
   // The floating helpers are hidden in the dark shell, so help lives here.
