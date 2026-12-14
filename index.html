@@ -10218,9 +10218,11 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   // Saved user data fills the account used by launchApp('user').
   function startDashboard(saved,user){
     const name=String(user.name||saved.name||'').trim();
+    const parts=name.split(/\s+/);
+    // The server name wins, so a saved name from an older login cannot return.
     account={
-      first:saved.first||name.split(/\s+/)[0]||'Citizen',
-      last:saved.last||name.split(/\s+/).slice(1).join(' '),
+      first:user.name?(parts[0]||'Citizen'):(saved.first||'Citizen'),
+      last:user.name?parts.slice(1).join(' '):(saved.last||''),
       email:saved.email||user.email||'',
       password:'',
       user:user
@@ -12198,8 +12200,11 @@ body.ds-shell #userWardMap .ward-label
     // The officer page shows the same account in its own card.
     const officerName=document.getElementById('officerProfileName');
     if(officerName)officerName.textContent=name;
+    // Keep the first and last name in step, because the header rebuilds from them
+    // each time the page loads.
+    const parts=name.split(/\s+/);
     const saved=(window.municipalApi.user&&window.municipalApi.user())||{};
-    window.municipalApi.setSession(Object.assign({},saved,{name:name,phone:user.phone||null,ward:user.ward||null}),window.municipalApi.token());
+    window.municipalApi.setSession(Object.assign({},saved,{name:name,first:parts[0]||'',last:parts.slice(1).join(' '),phone:user.phone||null,ward:user.ward||null}),window.municipalApi.token());
   }
 
   async function fill(){

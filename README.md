@@ -95,6 +95,8 @@ above.
 | `POST` | `/api/auth/register` | Anyone |
 | `POST` | `/api/auth/login` | Anyone |
 | `GET` | `/api/me` | Signed-in user |
+| `PATCH` | `/api/me` | Signed-in user (name, phone, ward) |
+| `POST` | `/api/me/password` | Signed-in user |
 | `GET` | `/api/complaints` | Signed-in user (staff see all) |
 | `POST` | `/api/complaints` | Signed-in user |
 | `PATCH` | `/api/complaints/:id/status` | Officer or admin |
@@ -103,6 +105,7 @@ above.
 | `GET` | `/api/announcements` | Anyone |
 | `GET` | `/api/admin/officers` | Admin |
 | `POST` | `/api/admin/officers` | Admin |
+| `PATCH` | `/api/admin/officers/:id` | Admin (ward, active, password) |
 | `GET` | `/api/files/:id` | Anyone |
 | `GET` | `/api/health` | Anyone |
 
