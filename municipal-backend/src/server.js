@@ -457,7 +457,7 @@ app.get('/api/complaints/:id/replies', requireAuth, async (req, res, next) => {
 });
 
 // --- Admin Analytics Routes ---
-app.get('/api/admin/stats', requireAuth, async (req, res, next) => {
+app.get('/api/admin/stats', requireAuth, requireRole('admin'), async (req, res, next) => {
   try {
     const stats = await db.getAdminStats();
     res.status(200).json({ ok: true, stats });

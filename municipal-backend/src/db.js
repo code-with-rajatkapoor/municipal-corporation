@@ -334,14 +334,64 @@ async function getPickups(email, role) {
   return db.prepare('SELECT * FROM pickups WHERE citizen_email = ? ORDER BY created_at DESC').all(email);
 }
 
-// --- Admin Analytics Helper Functions ---
+// Admin analytics: one object with counts, ward/category splits, average resolve time and a 7-day series.
+// All counting happens in SQL so the whole table is never loaded into JavaScript.
 async function getAdminStats() {
-  const total = db.prepare('SELECT COUNT(*) as count FROM complaints').get().count;
-  const pending = db.prepare("SELECT COUNT(*) as count FROM complaints WHERE status = 'Pending'").get().count;
-  const inProgress = db.prepare("SELECT COUNT(*) as count FROM complaints WHERE status = 'In Progress'").get().count;
-  const resolved = db.prepare("SELECT COUNT(*) as count FROM complaints WHERE status = 'Resolved'").get().count;
+  const STATUSES = ['Pending', 'In Progress', 'Resolved', 'Rejected'];
 
-  return { totalComplaints: total, pending, inProgress, resolved };
+  // Total is the real row count, not the length of a filtered list.
+  const total = db.prepare('SELECT COUNT(*) AS count FROM complaints').get().count;
+
+  // Counts per status, filled to zero for every status the app uses.
+  const byStatus = Object.fromEntries(STATUSES.map((status) => [status, 0]));
+  for (const row of db.prepare('SELECT status, COUNT(*) AS count FROM complaints GROUP BY status').all()) {
+    if (Object.prototype.hasOwnProperty.call(byStatus, row.status)) {
+      byStatus[row.status] = row.count;
+    }
+  }
+
+  // Counts per ward and per category, from SQL aggregates.
+  const byWard = {};
+  for (const row of db.prepare("SELECT COALESCE(NULLIF(ward, ''), 'Not given') AS ward, COUNT(*) AS count FROM complaints GROUP BY ward").all()) {
+    byWard[row.ward] = row.count;
+  }
+  const byCategory = {};
+  for (const row of db.prepare("SELECT COALESCE(NULLIF(category, ''), 'Other') AS category, COUNT(*) AS count FROM complaints GROUP BY category").all()) {
+    byCategory[row.category] = row.count;
+  }
+
+  // Average time from created to the moment the status became Resolved, from status history.
+  const avgRow = db.prepare(`
+    SELECT AVG(julianday(rh.created_at) - julianday(c.created_at)) AS avg_days
+    FROM complaints c
+    JOIN (
+      SELECT complaint_id, MIN(created_at) AS created_at
+      FROM complaint_status_history
+      WHERE status = 'Resolved'
+      GROUP BY complaint_id
+    ) rh ON rh.complaint_id = c.id
+    WHERE c.status = 'Resolved'
+  `).get();
+  const avgResolveDays = avgRow && avgRow.avg_days !== null ? Number(avgRow.avg_days) : null;
+
+  // Count of complaints created on each of the last 7 days.
+  const dayRows = db.prepare(`
+    SELECT date(created_at) AS d, COUNT(*) AS count
+    FROM complaints
+    WHERE date(created_at) >= date('now', '-6 days')
+    GROUP BY date(created_at)
+  `).all();
+  const dayMap = new Map(dayRows.map((row) => [row.d, row.count]));
+  const last7Days = [];
+  const now = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
+    const key = d.toISOString().slice(0, 10);
+    const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    last7Days.push({ date: key, day: letters[d.getUTCDay()], count: dayMap.get(key) || 0 });
+  }
+
+  return { total, byStatus, byWard, byCategory, avgResolveDays, last7Days };
 }
 
 // --- Feedback on resolved complaints ---
