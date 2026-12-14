@@ -6110,6 +6110,8 @@ function launchApp(role='user'){
   document.getElementById('userAvatar').textContent=(account.first||'A').charAt(0).toUpperCase();
   page('admin');
   if(typeof window.refreshOfficerAndAdmin==='function')setTimeout(window.refreshOfficerAndAdmin,50);
+  // The officers card fills as soon as an admin signs in.
+  window.dispatchEvent(new Event('admin-officers-refresh'));
  }else if(role==='officer'){
   document.body.classList.add('officer-mode');
   document.getElementById('officerSectionBtn').style.display='none';
@@ -8877,7 +8879,14 @@ body.officer-mode #emergencyNavBtn
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   async function loadOfficers(){
     const body=document.getElementById('adminOfficersBody');
-    if(!body||!window.municipalApi||!municipalApi.token())return;
+    if(!body||!window.municipalApi)return;
+    // Only an admin may read this list. Other roles get a plain line, not a
+    // server error from the previous screen.
+    const user=municipalApi.user()||{};
+    if(!municipalApi.token()||user.role!=='admin'){
+      body.innerHTML='<tr><td colspan="3">Sign in as admin to see officers.</td></tr>';
+      return;
+    }
     try{
       const data=await municipalApi.request('/api/admin/officers');
       const rows=data.officers||[];
@@ -8909,6 +8918,9 @@ body.officer-mode #emergencyNavBtn
     const btn=e.target.closest&&e.target.closest('#adminNavBtn,[data-page="admin"]');
     if(btn)setTimeout(loadOfficers,120);
   });
+  // page('admin') after a login sends this event, so the card never keeps a
+  // message from the previous screen.
+  window.addEventListener('admin-officers-refresh',function(){setTimeout(loadOfficers,150);});
   if(window.municipalApi&&municipalApi.token())setTimeout(loadOfficers,300);
 })();
   </script>
