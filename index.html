@@ -3544,7 +3544,8 @@ body:not(.officer-mode) #officerSectionBtn
      ❓ Help &amp; support
     </a>
    </aside>
-   <main class="dashboard">
+   <a class="skip-link" href="#mainContent">Skip to content</a>
+   <main class="dashboard" id="mainContent" tabindex="-1">
     <!-- ==================== 4. CITIZEN DASHBOARD ==================== -->
     <section class="page active" id="home">
      <div class="ds-home-hero">
@@ -13780,5 +13781,33 @@ body.ds-shell #userWardMap .ward-label
 {
   outline:2px solid var(--ds-text);
   outline-offset:2px
+}
+/* One ring for every control. The dark rim keeps it visible on light and dark panels. */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible
+{
+  outline:3px solid #A3E635!important;
+  outline-offset:2px!important;
+  box-shadow:0 0 0 2px #0B1A26
+}
+/* Hidden until a keyboard user tabs to it. Then it sits above the page. */
+.skip-link
+{
+  position:fixed;
+  top:8px;
+  left:8px;
+  z-index:9999;
+  padding:12px 18px;
+  border-radius:10px;
+  background:#A3E635;
+  color:#0B1A26;
+  font-weight:800;
+  font-size:14px;
+  text-decoration:none;
+  transform:translateY(-300%);
+  transition:transform .15s ease
+}
+.skip-link:focus
+{
+  transform:translateY(0)
 }
   </style>
