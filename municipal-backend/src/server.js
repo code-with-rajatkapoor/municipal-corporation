@@ -8,6 +8,7 @@ require('dotenv').config();
 
 // Import database instance & helper methods from db.js
 const db = require('./db');
+const loginGuard = require('./loginGuard');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -310,19 +311,28 @@ app.post('/api/auth/register', validate(registerSchema), async (req, res, next) 
 });
 
 app.post('/api/auth/login', validate(loginSchema), async (req, res, next) => {
+  const { email, password } = req.body;
+  const ip = req.ip;
   try {
-    const { email, password } = req.body;
     if (!email || !password) {
       return res.status(400).json({ ok: false, error: 'Email and password are required.' });
     }
 
+    // A blocked email or IP may not try again until the wait has passed.
+    const blockedUntil = loginGuard.blockEnd(email, ip);
+    if (blockedUntil) {
+      return res.status(429).json({ ok: false, error: loginGuard.waitMessage(blockedUntil) });
+    }
+
     const result = await db.loginUser({ email, password });
+    loginGuard.clearFailures(email, ip);
     res.status(200).json({ ok: true, ...result });
   } catch (err) {
     if (err.statusCode === 403) {
       return res.status(403).json({ ok: false, error: err.message });
     }
     if (/Invalid email or password/i.test(err.message)) {
+      loginGuard.recordFailure(email, ip);
       return res.status(401).json({ ok: false, error: 'Invalid email or password.' });
     }
     next(err);
