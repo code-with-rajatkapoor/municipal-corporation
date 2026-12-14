@@ -2,6 +2,8 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const multer = require('multer');
+const compression = require('compression');
+const sharp = require('sharp');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { z } = require('zod');
 require('dotenv').config();
@@ -59,8 +61,15 @@ app.use((req, res, next) => {
   res.set('X-Frame-Options', 'DENY');
   res.set('Referrer-Policy', 'no-referrer');
   res.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  // An API answer is private and may change at any moment. A photo route sets
+  // its own long cache below, and that setting wins.
+  if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
   next();
 });
+
+// Send the page and the JSON answers compressed. The library picks brotli when
+// the browser asks for it and gzip otherwise, so a phone downloads less.
+app.use(compression({ threshold: 256 }));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -68,7 +77,15 @@ app.use(express.urlencoded({ extended: true }));
 // Serve the page and its small files from the repo root, so one address holds
 // the app and the API.
 const REPO_ROOT = path.join(__dirname, '../..');
-app.use(express.static(REPO_ROOT, { index: 'index.html' }));
+app.use(express.static(REPO_ROOT, {
+  index: 'index.html',
+  setHeaders(res, filePath) {
+    // The page must be checked on every visit, so nobody keeps an old copy of
+    // the app. A small file such as the icon can stay for a day.
+    if (/\.html$/i.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
+    else res.setHeader('Cache-Control', 'public, max-age=86400');
+  }
+}));
 
 // JWT_SECRET is checked in db.js at startup, so it is required in every environment.
 
@@ -169,6 +186,24 @@ function imageKind(buffer) {
 }
 
 const NOT_A_PHOTO = 'That file is not a photo. Use a JPG, PNG or WEBP image.';
+
+// A small copy for lists and cards: at most 800 px on the long side, JPEG
+// quality 75. The full photo stays for the complaint sheet. A copy that would
+// not be smaller than the original is skipped, and the full photo is used.
+async function makeListCopy(buffer) {
+  try {
+    const out = await sharp(buffer)
+      .rotate()
+      .resize({ width: 800, height: 800, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 75, mozjpeg: true })
+      .toBuffer();
+    if (!out || out.length >= buffer.length) return null;
+    return { mime: 'image/jpeg', bytes: out };
+  } catch (err) {
+    // A photo the library cannot read keeps the full copy only.
+    return null;
+  }
+}
 
 const upload = multer({
   storage: storage,
@@ -352,7 +387,11 @@ app.get('/api/files/:id', async (req, res, next) => {
     if (!Number.isInteger(id) || id < 1) {
       return res.status(404).json({ ok: false, error: 'File not found.' });
     }
-    const file = await db.getFile(id);
+    // ?size=list asks for the small copy. An older photo has no small copy,
+    // so the full photo is sent instead and the page still shows it.
+    let file = null;
+    if (req.query.size === 'list') file = await db.getFileListCopy(id);
+    if (!file) file = await db.getFile(id);
     if (!file || !file.bytes) {
       return res.status(404).json({ ok: false, error: 'File not found.' });
     }
@@ -472,7 +511,7 @@ app.post('/api/complaints', requireAuth, upload.array('evidence', MAX_EVIDENCE_F
       if (!mime) {
         return res.status(400).json({ ok: false, error: NOT_A_PHOTO });
       }
-      evidenceFiles.push({ mime, bytes: file.buffer });
+      evidenceFiles.push({ mime, bytes: file.buffer, list: await makeListCopy(file.buffer) });
     }
     const complaint = await db.createComplaint({
       description,
@@ -644,7 +683,7 @@ app.post('/api/pickups', requireAuth, upload.single('photo'), validate(pickupSch
     if (req.file) {
       const mime = imageKind(req.file.buffer);
       if (!mime) return res.status(400).json({ ok: false, error: NOT_A_PHOTO });
-      photo = { mime, bytes: req.file.buffer };
+      photo = { mime, bytes: req.file.buffer, list: await makeListCopy(req.file.buffer) };
     }
     const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail: req.user.email, photo });
     res.status(201).json({ ok: true, pickup });

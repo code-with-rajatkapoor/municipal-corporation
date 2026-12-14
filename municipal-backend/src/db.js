@@ -143,6 +143,13 @@ async function initDatabase() {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
+  CREATE TABLE IF NOT EXISTS file_list_copies (
+    file_id INTEGER PRIMARY KEY,
+    mime TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE TABLE IF NOT EXISTS announcements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -342,18 +349,32 @@ async function bootstrapAdmin() {
 
 // --- File Helper Functions ---
 // Photos live in the database, so a free host can restart without losing them.
-async function saveFile({ complaintId, pickupId, mime, bytes }) {
+async function saveFile({ complaintId, pickupId, mime, bytes, list }) {
   const info = await run('INSERT INTO files (complaint_id, pickup_id, mime, bytes) VALUES (?, ?, ?, ?)', [
     complaintId || null,
     pickupId || null,
     mime || 'application/octet-stream',
     bytes
   ]);
-  return insertedId(info);
+  const id = insertedId(info);
+  // The small copy is optional. An older photo has none, and the page then
+  // uses the full one.
+  if (list && list.bytes) {
+    await run('INSERT OR REPLACE INTO file_list_copies (file_id, mime, bytes) VALUES (?, ?, ?)', [
+      id,
+      list.mime || 'image/jpeg',
+      list.bytes
+    ]);
+  }
+  return id;
 }
 
 async function getFile(id) {
   return get('SELECT id, mime, bytes FROM files WHERE id = ?', [id]);
+}
+
+async function getFileListCopy(id) {
+  return get('SELECT file_id AS id, mime, bytes FROM file_list_copies WHERE file_id = ?', [id]);
 }
 
 // --- Complaint Helper Functions ---
@@ -412,7 +433,7 @@ async function createComplaint({ description, category, ward, address, citizenEm
       // Save each photo as a row, then keep its /api/files path on the complaint.
       const paths = [];
       for (const file of files) {
-        const fileId = await saveFile({ complaintId: newId, mime: file.mime, bytes: file.bytes });
+        const fileId = await saveFile({ complaintId: newId, mime: file.mime, bytes: file.bytes, list: file.list });
         paths.push('/api/files/' + fileId);
       }
       if (paths.length) {
@@ -555,7 +576,7 @@ async function schedulePickup({ address, wasteType, scheduledDate, citizenEmail,
   `, [address, wasteType, scheduledDate, citizenEmail || null]);
   const id = insertedId(info);
   if (photo && photo.bytes) {
-    const fileId = await saveFile({ pickupId: id, mime: photo.mime, bytes: photo.bytes });
+    const fileId = await saveFile({ pickupId: id, mime: photo.mime, bytes: photo.bytes, list: photo.list });
     await run('UPDATE pickups SET photo_url = ? WHERE id = ?', ['/api/files/' + fileId, id]);
   }
   return get('SELECT * FROM pickups WHERE id = ?', [id]);
@@ -757,6 +778,7 @@ module.exports = {
   getAdminStats,
   saveFile,
   getFile,
+  getFileListCopy,
   getOfficers,
   createOfficer,
   updateOfficer,
