@@ -173,6 +173,52 @@ No framework is required.
 
 ------------------------------------------------------------------------
 
+## Running the Backend
+
+The portal needs the small API in `municipal-backend` for accounts, complaints,
+pickups, announcements and statistics. It keeps its data in a libsql database.
+The same code works with a local file during development and with a hosted
+database on the internet.
+
+### 1. Local file (development and tests)
+
+``` bash
+cd municipal-backend
+npm install
+cp .env.example .env      # then set JWT_SECRET and ADMIN_EMAIL / ADMIN_PASSWORD
+npm start
+```
+
+When `TURSO_DATABASE_URL` is empty, the server uses the file named by
+`DATABASE_FILE` (`./data/municipal.db` by default). To choose another file:
+
+``` bash
+TURSO_DATABASE_URL=file:./data/test.db npm start
+```
+
+### 2. Hosted database (Turso)
+
+1.  Create a free database at <https://turso.tech> and copy its URL and token.
+2.  Put the two values in `municipal-backend/.env`:
+
+``` text
+TURSO_DATABASE_URL=libsql://your-database-name.turso.io
+TURSO_AUTH_TOKEN=your-token
+```
+
+3.  Run `npm start`. On the first start the server creates the tables, adds
+    any newer columns and creates the first admin from `ADMIN_EMAIL` and
+    `ADMIN_PASSWORD`.
+
+| Name | Use |
+| --- | --- |
+| `TURSO_DATABASE_URL` | `file:` path for a local file, `libsql://` URL for a hosted database |
+| `TURSO_AUTH_TOKEN` | token for the hosted database (not needed for a file) |
+| `DATABASE_FILE` | local file used when `TURSO_DATABASE_URL` is empty |
+| `JWT_SECRET` | required; the server stops with a clear message without it |
+
+------------------------------------------------------------------------
+
 ## Project Structure
 
 The main project is currently delivered as a single organized HTML file:
