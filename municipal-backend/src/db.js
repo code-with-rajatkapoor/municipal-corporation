@@ -257,6 +257,49 @@ async function updateOfficer(id, { ward, department, active }) {
   return getUserById(id);
 }
 
+// --- Account settings ---
+// A signed-in user may change only the name, phone and ward.
+// The email stays as it is, because it is the login name.
+async function updateProfile(id, { name, phone, ward }) {
+  const fields = [];
+  const params = [];
+  if (name !== undefined) { fields.push('name = ?'); params.push(name); }
+  if (phone !== undefined) { fields.push('phone = ?'); params.push(phone || null); }
+  if (ward !== undefined) { fields.push('ward = ?'); params.push(ward || null); }
+  if (!fields.length) return getUserById(id);
+  params.push(id);
+  await run('UPDATE users SET ' + fields.join(', ') + ' WHERE id = ?', params);
+  return getUserById(id);
+}
+
+// Check the current password, then store a fresh hash.
+// The JWT stays valid, so the user keeps the current session.
+async function changePassword(id, currentPassword, newPassword) {
+  const row = await get('SELECT id, password FROM users WHERE id = ?', [id]);
+  if (!row) {
+    const err = new Error('Account not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const ok = await bcrypt.compare(currentPassword, row.password);
+  if (!ok) {
+    const err = new Error('Your current password is not correct.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const hashed = await bcrypt.hash(newPassword, 10);
+  await run('UPDATE users SET password = ? WHERE id = ?', [hashed, id]);
+  return true;
+}
+
+// An admin sets a new password for one officer. Citizens and admins are refused.
+async function resetOfficerPassword(id, newPassword) {
+  const hashed = await bcrypt.hash(newPassword, 10);
+  const info = await run("UPDATE users SET password = ? WHERE id = ? AND role = 'officer'", [hashed, id]);
+  if (Number(info.rowsAffected || 0) === 0) return null;
+  return getUserById(id);
+}
+
 // Create the first admin from env if none exists. Never hardcode a password.
 async function bootstrapAdmin() {
   const row = await get("SELECT COUNT(*) c FROM users WHERE role = 'admin'");
@@ -587,6 +630,9 @@ module.exports = {
   loginUser,
   verifyToken,
   getUserById,
+  updateProfile,
+  changePassword,
+  resetOfficerPassword,
   createComplaint,
   getComplaints,
   updateComplaintStatus,

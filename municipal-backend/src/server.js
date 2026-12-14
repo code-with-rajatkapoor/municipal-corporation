@@ -127,6 +127,27 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required.')
 });
 
+// Account settings. Each field is optional, so a user can change one thing.
+// The email is not here, because a user cannot change the login name.
+const profileUpdateSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be 2 to 60 letters and spaces.').max(60, 'Name must be 2 to 60 letters and spaces.')
+    .regex(/^[A-Za-z ]+$/, 'Name must be 2 to 60 letters and spaces.').optional(),
+  phone: z.string().trim().optional().refine((v) => !v || /^\d{10}$/.test(v), 'Phone must be exactly 10 digits.'),
+  ward: z.string().trim().optional().refine((v) => !v || COMPLAINT_WARDS.includes(v), 'Choose a valid ward.')
+});
+
+// The new password follows the same rules as registration.
+const passwordChangeSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password.'),
+  newPassword: z.string().min(8, 'Use at least 8 characters.')
+    .regex(/[A-Za-z]/, 'Use at least one letter.')
+    .regex(/[0-9]/, 'Use at least one number.'),
+  confirmPassword: z.string().min(1, 'Enter the new password again.')
+}).refine((d) => d.newPassword === d.confirmPassword, {
+  message: 'The new passwords do not match.',
+  path: ['confirmPassword']
+});
+
 const complaintSchema = z.object({
   description: z.string().trim().min(10, 'Description must be 10 to 2000 characters.').max(2000, 'Description must be 10 to 2000 characters.'),
   category: z.enum(COMPLAINT_CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category.' }) }),
@@ -288,6 +309,38 @@ app.get('/api/me', requireAuth, async (req, res, next) => {
     const user = (await db.getUserById(req.user.id)) || req.user;
     res.status(200).json({ ok: true, user });
   } catch (err) {
+    next(err);
+  }
+});
+
+// Save a new name, phone or ward for the signed-in user.
+app.patch('/api/me', requireAuth, validate(profileUpdateSchema), async (req, res, next) => {
+  try {
+    const { name, phone, ward } = req.body;
+    if (name === undefined && phone === undefined && ward === undefined) {
+      return res.status(400).json({ ok: false, error: 'There is nothing to save.' });
+    }
+    const user = await db.updateProfile(req.user.id, { name, phone, ward });
+    res.status(200).json({ ok: true, user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Change the password of the signed-in user. The current session stays valid.
+app.post('/api/me/password', requireAuth, validate(passwordChangeSchema), async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ ok: false, error: 'Choose a new password that is different from your current one.' });
+    }
+    await db.changePassword(req.user.id, currentPassword, newPassword);
+    res.status(200).json({ ok: true, message: 'Password updated.' });
+  } catch (err) {
+    // A wrong current password is the user's mistake, not a server fault.
+    if (err.statusCode === 400 || err.statusCode === 404) {
+      return res.status(err.statusCode).json({ ok: false, error: err.message });
+    }
     next(err);
   }
 });
@@ -559,10 +612,29 @@ app.post('/api/admin/officers', requireAuth, requireRole('admin'), validate(z.ob
   }
 });
 
-app.patch('/api/admin/officers/:id', requireAuth, requireRole('admin'), async (req, res, next) => {
+// An admin may also set a new password for an officer. A new password goes
+// through the same rules as registration.
+const officerUpdateSchema = z.object({
+  ward: z.string().trim().optional(),
+  department: z.string().trim().optional(),
+  active: z.coerce.number().int().min(0).max(1).optional(),
+  password: z.string().min(8, 'Use at least 8 characters.')
+    .regex(/[A-Za-z]/, 'Use at least one letter.')
+    .regex(/[0-9]/, 'Use at least one number.').optional()
+});
+
+app.patch('/api/admin/officers/:id', requireAuth, requireRole('admin'), validate(officerUpdateSchema), async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { ward, department, active } = req.body || {};
+    const { ward, department, active, password } = req.body || {};
+    // A password change alone must not touch the ward or the active flag.
+    if (password !== undefined) {
+      const officer = await db.resetOfficerPassword(id, password);
+      if (!officer) {
+        return res.status(404).json({ ok: false, error: 'Officer not found.' });
+      }
+      return res.status(200).json({ ok: true, user: officer, message: 'Password updated.' });
+    }
     const updated = await db.updateOfficer(id, { ward, department, active });
     if (!updated) {
       return res.status(404).json({ ok: false, error: 'Officer not found.' });
