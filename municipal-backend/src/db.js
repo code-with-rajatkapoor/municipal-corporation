@@ -134,6 +134,15 @@ async function initDatabase() {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
+  CREATE TABLE IF NOT EXISTS files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    complaint_id INTEGER,
+    pickup_id INTEGER,
+    mime TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE TABLE IF NOT EXISTS announcements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -264,6 +273,22 @@ async function bootstrapAdmin() {
   console.log('Created admin user:', email, '(id ' + insertedId(info) + ')');
 }
 
+// --- File Helper Functions ---
+// Photos live in the database, so a free host can restart without losing them.
+async function saveFile({ complaintId, pickupId, mime, bytes }) {
+  const info = await run('INSERT INTO files (complaint_id, pickup_id, mime, bytes) VALUES (?, ?, ?, ?)', [
+    complaintId || null,
+    pickupId || null,
+    mime || 'application/octet-stream',
+    bytes
+  ]);
+  return insertedId(info);
+}
+
+async function getFile(id) {
+  return get('SELECT id, mime, bytes FROM files WHERE id = ?', [id]);
+}
+
 // --- Complaint Helper Functions ---
 // Status changes are kept in complaint_status_history, oldest first.
 async function getStatusHistory(complaintId) {
@@ -305,18 +330,27 @@ async function publicComplaint(row) {
   };
 }
 
-async function createComplaint({ description, category, ward, address, citizenEmail, evidenceUrl, evidenceUrls }) {
-  const urls = Array.isArray(evidenceUrls) ? evidenceUrls.filter(Boolean) : (evidenceUrl ? [evidenceUrl] : []);
+async function createComplaint({ description, category, ward, address, citizenEmail, evidenceFiles }) {
+  const files = Array.isArray(evidenceFiles) ? evidenceFiles.filter((file) => file && file.bytes) : [];
   const year = new Date().getFullYear();
   // The six random digits can collide with an existing code. Retry a few times.
   for (let attempt = 0; attempt < 5; attempt++) {
     const complaintCode = `MCC-${year}-${Math.floor(100000 + Math.random() * 900000)}`;
     try {
       const info = await run(`
-        INSERT INTO complaints (complaint_code, description, category, ward, address, citizen_email, evidence_url, evidence_urls)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `, [complaintCode, description, category, ward || null, address || null, citizenEmail || null, urls[0] || null, urls.length ? JSON.stringify(urls) : null]);
+        INSERT INTO complaints (complaint_code, description, category, ward, address, citizen_email)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `, [complaintCode, description, category, ward || null, address || null, citizenEmail || null]);
       const newId = insertedId(info);
+      // Save each photo as a row, then keep its /api/files path on the complaint.
+      const paths = [];
+      for (const file of files) {
+        const fileId = await saveFile({ complaintId: newId, mime: file.mime, bytes: file.bytes });
+        paths.push('/api/files/' + fileId);
+      }
+      if (paths.length) {
+        await run('UPDATE complaints SET evidence_url = ?, evidence_urls = ? WHERE id = ?', [paths[0], JSON.stringify(paths), newId]);
+      }
       await addStatusHistory(newId, 'Pending', 'System');
       return publicComplaint(await get('SELECT * FROM complaints WHERE id = ?', [newId]));
     } catch (err) {
@@ -370,12 +404,17 @@ async function updateComplaintStatus({ id, status, officerResponse, officerId, o
 }
 
 // --- Pickup Helper Functions ---
-async function schedulePickup({ address, wasteType, scheduledDate, citizenEmail, photoUrl }) {
+async function schedulePickup({ address, wasteType, scheduledDate, citizenEmail, photo }) {
   const info = await run(`
-    INSERT INTO pickups (address, waste_type, scheduled_date, citizen_email, photo_url)
-    VALUES (?, ?, ?, ?, ?)
-  `, [address, wasteType, scheduledDate, citizenEmail || null, photoUrl || null]);
-  return get('SELECT * FROM pickups WHERE id = ?', [insertedId(info)]);
+    INSERT INTO pickups (address, waste_type, scheduled_date, citizen_email)
+    VALUES (?, ?, ?, ?)
+  `, [address, wasteType, scheduledDate, citizenEmail || null]);
+  const id = insertedId(info);
+  if (photo && photo.bytes) {
+    const fileId = await saveFile({ pickupId: id, mime: photo.mime, bytes: photo.bytes });
+    await run('UPDATE pickups SET photo_url = ? WHERE id = ?', ['/api/files/' + fileId, id]);
+  }
+  return get('SELECT * FROM pickups WHERE id = ?', [id]);
 }
 
 async function getPickups(email, role) {
@@ -554,6 +593,8 @@ module.exports = {
   schedulePickup,
   getPickups,
   getAdminStats,
+  saveFile,
+  getFile,
   getOfficers,
   createOfficer,
   updateOfficer,

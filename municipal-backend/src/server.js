@@ -1,6 +1,5 @@
 const express = require('express');
 const cors = require('cors');
-const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const rateLimit = require('express-rate-limit');
@@ -16,21 +15,32 @@ const PORT = process.env.PORT || 4000;
 // Upload size limit in MB (default 5).
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB) > 0 ? Number(process.env.MAX_UPLOAD_MB) : 5;
 
-// Allowed browser origins from CORS_ORIGIN (comma-separated). Empty means any origin.
-const CORS_ORIGINS = (process.env.CORS_ORIGIN || '')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+// Browsers that may call the API from another address. The live site serves the
+// page and the API from one address, so it needs no entry here.
+const CORS_ORIGINS = [
+  'https://code-with-rajatkapoor.github.io',
+  'http://localhost:4000',
+  'http://localhost:5500',
+  'http://127.0.0.1:5500'
+].concat((process.env.CORS_ORIGIN || '').split(',').map((origin) => origin.trim()).filter(Boolean));
 
 // ==========================================
 // 1. GLOBAL MIDDLEWARE
 // ==========================================
-app.use(cors(CORS_ORIGINS.length ? { origin: CORS_ORIGINS } : {}));
+// A fixed list, never a wildcard, so cookies and tokens stay safe.
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || CORS_ORIGINS.includes(origin)) return callback(null, true);
+    return callback(null, false);
+  }
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve static uploaded files
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Serve the page and its small files from the repo root, so one address holds
+// the app and the API.
+const REPO_ROOT = path.join(__dirname, '../..');
+app.use(express.static(REPO_ROOT, { index: 'index.html' }));
 
 // JWT_SECRET is checked in db.js at startup, so it is required in every environment.
 
@@ -50,19 +60,8 @@ app.use('/api/auth/register', authLimiter);
 // ==========================================
 // 3. FILE UPLOAD CONFIGURATION (MULTER)
 // ==========================================
-// A fresh clone or a new host has no upload folder yet.
-const UPLOAD_DIR = path.join(__dirname, '../uploads');
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, UPLOAD_DIR);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
-  }
-});
+// Photos stay in memory for a moment, then go into the database as bytes.
+const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
   const allowedTypes = /jpeg|jpg|png|webp|mp4/;
@@ -183,12 +182,6 @@ const announcementUpdateSchema = z.object({
   active: z.coerce.number().int().min(0).max(1).optional()
 });
 
-// Remove saved files, for example when the request is rejected.
-async function removeFiles(files) {
-  if (!files || !files.length) return;
-  await Promise.all(files.map((file) => fs.promises.unlink(file.path).catch(() => {})));
-}
-
 // ==========================================
 // 3b. AUTH MIDDLEWARE
 // ==========================================
@@ -224,12 +217,31 @@ function requireRole(...roles) {
 // ==========================================
 
 // --- System Health Check ---
+// The host checks this address without a token.
 app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    ok: true,
-    service: 'Municipal Citizen Portal API',
-    timestamp: new Date().toISOString()
-  });
+  res.status(200).json({ ok: true });
+});
+
+// --- Photo routes ---
+// Evidence and pickup photos are public, like the complaint code they belong to.
+app.get('/api/files/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(404).json({ ok: false, error: 'File not found.' });
+    }
+    const file = await db.getFile(id);
+    if (!file || !file.bytes) {
+      return res.status(404).json({ ok: false, error: 'File not found.' });
+    }
+    const body = Buffer.isBuffer(file.bytes) ? file.bytes : Buffer.from(file.bytes);
+    res.set('Content-Type', file.mime || 'application/octet-stream');
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.set('Content-Length', String(body.length));
+    res.status(200).send(body);
+  } catch (err) {
+    next(err);
+  }
 });
 
 // --- Authentication Routes ---
@@ -286,19 +298,18 @@ app.post('/api/complaints', requireAuth, upload.array('evidence', MAX_EVIDENCE_F
     const { description, category, ward, address } = req.body;
 
     if (!description || !category) {
-      await removeFiles(req.files);
       return res.status(400).json({ ok: false, error: 'Description and category are required.' });
     }
 
-    // Keep every file, in the order the citizen sent them.
-    const evidenceUrls = (req.files || []).map((file) => `/uploads/${file.filename}`);
+    // Keep every photo, in the order the citizen sent them.
+    const evidenceFiles = (req.files || []).map((file) => ({ mime: file.mimetype, bytes: file.buffer }));
     const complaint = await db.createComplaint({
       description,
       category,
       ward,
       address,
       citizenEmail: req.user.email,
-      evidenceUrls
+      evidenceFiles
     });
 
     res.status(201).json({ ok: true, complaint });
@@ -355,8 +366,8 @@ app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'adm
 app.post('/api/pickups', requireAuth, upload.single('photo'), validate(pickupSchema), async (req, res, next) => {
   try {
     const { address, wasteType, scheduledDate } = req.body;
-    const photoUrl = req.file ? `/uploads/${req.file.filename}` : null;
-    const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail: req.user.email, photoUrl });
+    const photo = req.file ? { mime: req.file.mimetype, bytes: req.file.buffer } : null;
+    const pickup = await db.schedulePickup({ address, wasteType, scheduledDate, citizenEmail: req.user.email, photo });
     res.status(201).json({ ok: true, pickup });
   } catch (err) {
     next(err);
@@ -574,9 +585,6 @@ app.use((req, res) => {
 // Centralized Express Error Handler
 app.use(async (err, req, res, next) => {
   console.error('API Error:', err.message || err);
-
-  // A rejected upload must not leave files on disk.
-  await removeFiles(req.files || (req.file ? [req.file] : []));
 
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
