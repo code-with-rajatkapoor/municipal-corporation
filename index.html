@@ -6077,6 +6077,9 @@ function currentRole(){
  return u.role||'citizen';
 }
 function launchApp(role='user'){
+ // A new screen never shows the message of the last one.
+ const oldToast=document.getElementById('toast');
+ if(oldToast){oldToast.classList.remove('show');oldToast.textContent='';clearTimeout(window.__toast);}
  // The guest class belongs to the login screen only.
  document.body.classList.remove('guest');
  document.querySelector('.portal-wrapper').style.display='none';
