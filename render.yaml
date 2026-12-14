@@ -1,0 +1,22 @@
+# Render blueprint. The free plan runs the API and serves the page.
+# Secrets are typed in the Render dashboard, so sync: false keeps them out of git.
+services:
+  - type: web
+    name: municipal-citizen-portal
+    runtime: node
+    plan: free
+    rootDir: municipal-backend
+    buildCommand: npm install
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        sync: false
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
