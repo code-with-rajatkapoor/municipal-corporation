@@ -11,6 +11,7 @@ const db = require('./db');
 const loginGuard = require('./loginGuard');
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 4000;
 
 // Upload size limit in MB (default 5).
@@ -900,7 +901,7 @@ app.use(async (err, req, res, next) => {
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(413).json({
         ok: false,
-        error: `Each evidence file must be ${MAX_UPLOAD_MB} MB or smaller. Please remove the big file and try again.`
+        error: `Each photo must be ${MAX_UPLOAD_MB} MB or smaller. Please remove the big file and try again.`
       });
     }
     if (err.code === 'LIMIT_UNEXPECTED_FILE') {
