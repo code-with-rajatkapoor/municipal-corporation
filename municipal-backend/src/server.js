@@ -74,13 +74,52 @@ app.use(express.static(REPO_ROOT, { index: 'index.html' }));
 // ==========================================
 // 2. SECURITY: RATE LIMITING
 // ==========================================
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // Limit each IP to 20 auth requests per 15 mins
-  message: { ok: false, error: 'Too many authentication attempts. Please try again after 15 minutes.' }
+// The host sits in front of the app and puts the real address in a header.
+// Trust one proxy, so a limit counts the visitor and not the host itself.
+app.set('trust proxy', 1);
+
+function answerTooMany(message) {
+  return (req, res) => res.status(429).json({ ok: false, error: message });
+}
+
+// Limits are per address. A normal visitor sends far fewer calls than the cap:
+// one page load is about ten calls, and a complaint with photos is one call.
+const READ_LIMIT = 900; // per address per 10 minutes, every API call
+const WRITE_LIMIT = 60; // per address per 10 minutes, calls that save data
+const AUTH_LIMIT = 20; // per address per 15 minutes, login and register
+
+const apiLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: READ_LIMIT,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: answerTooMany('Too many requests. Please wait a few minutes and try again.')
 });
 
-// Apply rate limiter to authentication endpoints
+const writeLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: WRITE_LIMIT,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: answerTooMany('Too many requests. Please wait a few minutes and try again.')
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: AUTH_LIMIT,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: answerTooMany('Too many authentication attempts. Please try again after 15 minutes.')
+});
+
+// Every API call meets the read limit. Calls that are not reads also meet the
+// stricter write limit.
+app.use('/api', apiLimiter);
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  return writeLimiter(req, res, next);
+});
+
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 
