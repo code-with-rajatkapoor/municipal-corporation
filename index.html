@@ -2297,9 +2297,12 @@ body.ds-shell .status.resolved
   <!-- JavaScript 00 — API client -->
   <script>
    'use strict';
-// The API lives at the same address as the page, so most calls need no base.
-// Only a page opened straight from disk needs the local server on port 4000.
-const API_BASE=(location.protocol==='file:'||!location.hostname)?'http://localhost:4000':'';
+// The live server holds the page and the API on one address. A static copy
+// (GitHub Pages, Netlify) has no API of its own, so it calls the live server.
+const LIVE_API='https://municipal-corporation.onrender.com';
+const LOCAL_HOST=/^(localhost|127\.0\.0\.1)(:\d+)?$/;
+const API_BASE=(location.protocol==='file:'||!location.hostname)?'http://localhost:4000'
+  :LOCAL_HOST.test(location.host)||location.hostname==='municipal-corporation.onrender.com'?'':LIVE_API;
 const AUTH_TOKEN_KEY='municipalAuthToken';
 const AUTH_USER_KEY='municipalAuthUser';
 window.municipalApi={
