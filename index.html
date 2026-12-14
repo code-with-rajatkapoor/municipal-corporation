@@ -12483,7 +12483,8 @@ body.ds-shell #userWardMap .ward-label
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-page="analytics"],[data-ds-page="analytics"]'))setTimeout(load,120);
   });
-  load();
+  // Only ask for admin numbers when a login exists, or the page shows a 401 message.
+  if(window.municipalApi&&municipalApi.token())load();
 })();
   </script>
   <style>
