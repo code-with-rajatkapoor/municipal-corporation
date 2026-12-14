@@ -4994,7 +4994,7 @@ body:not(.officer-mode) #officerSectionBtn
         <div class="ds-thumbs" id="garbagePreview">
         </div>
         <p class="ds-hint">
-         The pickup record does not store photos yet. The picture stays in this browser.
+         The photo goes with the request, so the ward team can see the waste.
         </p>
        </div>
        <div class="ds-wizard-actions">
@@ -5200,6 +5200,19 @@ body:not(.officer-mode) #officerSectionBtn
       <div id="officerComplaintList">
        <p class="complaint-empty">
         Loading complaints…
+       </p>
+      </div>
+     </div>
+     <div class="card section" id="officerPickupsPanel" style="margin-top:16px">
+      <h3>
+       Garbage pickups
+      </h3>
+      <p class="muted" style="font-size:12px">
+       Pickup requests from citizens, with the photo they sent.
+      </p>
+      <div id="officerPickupList">
+       <p class="complaint-empty">
+        Loading pickups…
        </p>
       </div>
      </div>
@@ -8786,6 +8799,34 @@ body.officer-mode #emergencyNavBtn
   });
   load();
   document.addEventListener('click',e=>{if(e.target.closest('[data-ds-page="admin"],[data-page="admin"]'))setTimeout(load,120);});
+})();
+  </script>
+  <!-- Officer and admin: pickup requests from citizens, with the photo they sent. -->
+  <script>
+   (function(){
+  'use strict';
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  async function loadPickups(){
+    const box=document.getElementById('officerPickupList');
+    if(!box||!window.municipalApi||!municipalApi.token())return;
+    const base=(typeof API_BASE==='string')?API_BASE:'';
+    try{
+      const data=await municipalApi.request('/api/pickups');
+      const rows=data.pickups||[];
+      if(!rows.length){box.innerHTML='<p class="complaint-empty">No pickup requests yet.</p>';return;}
+      box.innerHTML=rows.map(p=>'<div class="officer-row-card"><main><b>'+esc(p.scheduled_date||'')+'</b><span>'+esc(p.waste_type||'')+' • '+esc(p.address||'')+'</span></main>'
+        +(p.photo_url?'<img alt="Pickup photo" src="'+esc(base+p.photo_url)+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px">':'')+'</div>').join('');
+    }catch(err){
+      box.innerHTML='<p class="complaint-empty">'+esc(err.message||'Cannot load pickups.')+'</p>';
+    }
+  }
+  // Reload the list whenever the officer or admin area opens.
+  document.addEventListener('click',function(e){
+    if(e.target.closest&&e.target.closest('[data-page="officer"],[data-ds-page="officer"],#officerSectionBtn,[data-page="admin"],[data-ds-page="admin"],#adminNavBtn'))setTimeout(loadPickups,200);
+  });
+  // page('officer') sends this event, so the list fills right after a login.
+  window.addEventListener('officer-dashboard-sync',function(){setTimeout(loadPickups,150);});
+  if(window.municipalApi&&municipalApi.token())setTimeout(loadPickups,700);
 })();
   </script>
   <!-- Admin: officer accounts. Only an admin token can use these routes. -->
