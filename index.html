@@ -9204,17 +9204,33 @@ body.officer-mode #emergencyNavBtn
     const box=document.getElementById('officerPickupList');
     if(!box||!window.municipalApi||!municipalApi.token())return;
     const base=(typeof API_BASE==='string')?API_BASE:'';
+    const canDelete=(municipalApi.user()||{}).role==='admin';
     try{
       const data=await municipalApi.request('/api/pickups');
       const rows=data.pickups||[];
       if(!rows.length){box.innerHTML='<p class="complaint-empty">No pickup requests yet.</p>';return;}
       box.innerHTML=rows.map(p=>'<div class="officer-row-card"><div class="oc-top"><b>'+esc(window.dsDate(p.scheduled_date))+'</b><span class="oc-meta">'+esc(p.address||'')+'</span></div>'
         +'<p class="oc-line">'+esc(p.waste_type||'')+'</p>'
-        +(p.photo_url?'<img alt="Pickup photo" src="'+esc(base+p.photo_url)+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px">':'')+'</div>').join('');
+        +(p.photo_url?'<img alt="Pickup photo" src="'+esc(base+p.photo_url)+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px">':'')
+        +(canDelete?'<button class="ds-btn ds-btn--secondary pickup-delete" data-pickup-id="'+esc(p.id)+'" style="min-height:32px;padding:4px 10px;font-size:12px;margin-left:auto" type="button">Delete</button>':'')+'</div>').join('');
     }catch(err){
       box.innerHTML='<p class="complaint-empty">'+esc(err.message||'Cannot load pickups.')+'</p>';
     }
   }
+  // An admin can remove a test or duplicate pickup from the list.
+  const pickupBox=document.getElementById('officerPickupList');
+  if(pickupBox)pickupBox.addEventListener('click',async function(e){
+    const btn=e.target.closest('[data-pickup-id]');
+    if(!btn)return;
+    btn.disabled=true;
+    try{
+      await municipalApi.request('/api/pickups/'+encodeURIComponent(btn.dataset.pickupId),{method:'DELETE'});
+      await loadPickups();
+    }catch(err){
+      btn.disabled=false;
+      if(typeof toast==='function')toast(err.message);
+    }
+  });
   // Reload the list whenever the officer or admin area opens.
   document.addEventListener('click',function(e){
     if(e.target.closest&&e.target.closest('[data-page="officer"],[data-ds-page="officer"],#officerSectionBtn,[data-page="admin"],[data-ds-page="admin"],#adminNavBtn'))setTimeout(loadPickups,200);

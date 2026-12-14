@@ -540,6 +540,21 @@ app.get('/api/pickups', requireAuth, async (req, res, next) => {
   }
 });
 
+// An admin may remove a pickup request. The owner may remove their own.
+app.delete('/api/pickups/:id', requireAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(404).json({ ok: false, error: 'Pickup not found.' });
+    }
+    const removed = await db.deletePickup(id, req.user.email, req.user.role);
+    if (!removed) return res.status(404).json({ ok: false, error: 'Pickup not found.' });
+    res.status(200).json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Feedback on a resolved complaint ---
 app.post('/api/complaints/:id/feedback', requireAuth, validate(feedbackSchema), async (req, res, next) => {
   try {

@@ -560,6 +560,17 @@ async function getPickups(email, role) {
   return all('SELECT * FROM pickups WHERE citizen_email = ? ORDER BY created_at DESC', [email]);
 }
 
+// Remove one pickup request and its photo. An admin may remove any row; a
+// citizen may remove only their own.
+async function deletePickup(id, email, role) {
+  const row = await get('SELECT * FROM pickups WHERE id = ?', [id]);
+  if (!row) return false;
+  if (role !== 'admin' && row.citizen_email !== email) return false;
+  await run('DELETE FROM files WHERE pickup_id = ?', [id]);
+  await run('DELETE FROM pickups WHERE id = ?', [id]);
+  return true;
+}
+
 // Admin analytics: one object with counts, ward/category splits, average resolve time and a 7-day series.
 // All counting happens in SQL so the whole table is never loaded into JavaScript.
 async function getAdminStats() {
@@ -731,6 +742,7 @@ module.exports = {
   updateComplaintStatus,
   schedulePickup,
   getPickups,
+  deletePickup,
   getAdminStats,
   saveFile,
   getFile,
