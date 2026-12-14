@@ -2136,6 +2136,14 @@ body.ds-shell .status.resolved
          </span>
         </div>
         <div class="input-group">
+         <label for="confirm-password">
+          Confirm Password
+         </label>
+         <input autocomplete="new-password" id="confirm-password" placeholder="Type the password again" required="" type="password"/>
+         <span class="help-text" id="confirm-password-error">
+         </span>
+        </div>
+        <div class="input-group">
          <label for="mobile">
           Mobile Number
          </label>
@@ -2365,6 +2373,29 @@ window.municipalApi={
     return data;
   }
 };
+// One date format for the whole app: 14 Dec 2026.
+const DS_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function dsDateObject(v){
+  if(v===undefined||v===null||v==='')return null;
+  const text=String(v);
+  let d;
+  if(text.includes('T'))d=new Date(text);
+  else if(text.includes(':'))d=new Date(text.replace(' ','T')+'Z');
+  else d=new Date(text+'T00:00:00');
+  return isNaN(d.getTime())?null:d;
+}
+window.dsDate=function(v){
+  const d=dsDateObject(v);
+  if(!d)return '';
+  return d.getUTCDate()+' '+DS_MONTHS[d.getUTCMonth()]+' '+d.getUTCFullYear();
+};
+window.dsDateTime=function(v){
+  const d=dsDateObject(v);
+  if(!d)return '';
+  const hh=String(d.getUTCHours()).padStart(2,'0');
+  const mm=String(d.getUTCMinutes()).padStart(2,'0');
+  return window.dsDate(v)+', '+hh+':'+mm;
+};
   </script>
   <!-- JavaScript 01 — Registration, login switching and password helpers -->
   <script>
@@ -2415,12 +2446,14 @@ function focusFirstError(form){const el=form.querySelector('.invalid');if(el)el.
 const registrationForm=document.getElementById('registrationForm');
 registrationForm.addEventListener('submit',async function(event){
   event.preventDefault();clearErrors(this);
-  const first=document.getElementById('first-name').value.trim(),last=document.getElementById('last-name').value.trim(),email=document.getElementById('email').value.trim().toLowerCase(),password=passwordInput.value,mobile=document.getElementById('mobile').value.trim(),type=idSelect.value,idNumber=idInput.value.trim();
+  const first=document.getElementById('first-name').value.trim(),last=document.getElementById('last-name').value.trim(),email=document.getElementById('email').value.trim().toLowerCase(),password=passwordInput.value,confirmPassword=document.getElementById('confirm-password').value,mobile=document.getElementById('mobile').value.trim(),type=idSelect.value,idNumber=idInput.value.trim();
   let ok=true;
   if(!first){setError('first-name','First name is required.');ok=false}
   if(!last){setError('last-name','Last name is required.');ok=false}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setError('email','Enter a valid email address.');ok=false}
   if(password.length<6){setError('password','Password must be at least 6 characters.');ok=false}
+  // The second password must match the first one.
+  if(confirmPassword!==password){setError('confirm-password','Passwords do not match.');ok=false}
   if(!/^\d{10}$/.test(mobile)){setError('mobile','Enter exactly 10 digits.');ok=false}
   if(!type){setError('id-proof','Select an ID proof type.');ok=false}
   else if(!validId(type,idNumber)){setError('id-number',type==='aadhar'?'Aadhar must contain 12 digits.':type==='pan'?'PAN must look like ABCDE1234F.':'Enter a valid driving licence number.');ok=false}
@@ -4930,6 +4963,9 @@ body:not(.officer-mode) #officerSectionBtn
          Pickup date
         </label>
         <input id="garbageDate" type="date"/>
+        <p class="ds-hint">
+         Pick today or a later date.
+        </p>
         <p class="ds-field-error" id="garbageDate-error" role="alert">
         </p>
        </div>
@@ -6104,7 +6140,7 @@ window.scrollTo({top:0,behavior:'smooth'})
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));
 document.getElementById('logout').addEventListener('click',()=>{officerVerified=false;verifiedOfficerId='';verifiedOfficerName='';document.body.classList.remove('officer-mode');document.getElementById('adminNavBtn').style.display='none';document.getElementById('officerSectionBtn').style.display='none';document.getElementById('appShell').classList.remove('active');document.querySelector('.portal-wrapper').style.display='block';document.getElementById('userLoginTab').click();showLoginCard();toast('You have been logged out.')});
 document.querySelectorAll('.track-btn').forEach(b=>b.addEventListener('click',()=>document.getElementById('trackModal').classList.add('open')));
-document.querySelectorAll('.feedback-btn').forEach(b=>b.addEventListener('click',async()=>{const card=b.closest('[data-code]');const m=document.getElementById('feedbackModal');if(m&&card)m.dataset.complaintId=card.dataset.code;m.classList.add('open');if(card){try{const d=await municipalApi.request('/api/complaints/'+encodeURIComponent(card.dataset.code)+'/feedback');if(d.feedback){const r=d.feedback.rating;rating=r;document.querySelectorAll('#stars button').forEach((x,j)=>x.classList.toggle('on',j<r));const ta=document.getElementById('feedbackText');if(ta)ta.value=d.feedback.comment||'';const btn=document.getElementById('sendFeedback');if(btn){btn.textContent='Saved '+new Date(d.feedback.created_at).toLocaleDateString();btn.disabled=true;}}}catch(e){}}}))
+document.querySelectorAll('.feedback-btn').forEach(b=>b.addEventListener('click',async()=>{const card=b.closest('[data-code]');const m=document.getElementById('feedbackModal');if(m&&card)m.dataset.complaintId=card.dataset.code;m.classList.add('open');if(card){try{const d=await municipalApi.request('/api/complaints/'+encodeURIComponent(card.dataset.code)+'/feedback');if(d.feedback){const r=d.feedback.rating;rating=r;document.querySelectorAll('#stars button').forEach((x,j)=>x.classList.toggle('on',j<r));const ta=document.getElementById('feedbackText');if(ta)ta.value=d.feedback.comment||'';const btn=document.getElementById('sendFeedback');if(btn){btn.textContent='Saved '+window.dsDate(d.feedback.created_at);btn.disabled=true;}}}catch(e){}}}))
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.close).classList.remove('open')));
 document.getElementById('submitComplaint').addEventListener('click',async()=>{
  const desc=document.getElementById('description').value.trim();
@@ -6273,7 +6309,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     if(!v)return '';
     const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
     if(isNaN(d.getTime()))return '';
-    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+    return window.dsDate(v);
   }
   function statusClass(status){return STATUS_CLASS[String(status||'pending').toLowerCase()]||'pending';}
   function row(c,withActions){
@@ -6435,10 +6471,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
   const STATUS_FLOW=['Pending','In Progress','Resolved'];
 
   function fmtDateTime(v){
-    if(!v)return '';
-    const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
-    if(isNaN(d.getTime()))return '';
-    return d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
+    return window.dsDateTime(v);
   }
   function summaryHtml(c){
     const rows=[
@@ -8762,7 +8795,7 @@ body.officer-mode #emergencyNavBtn
     if(!v)return '';
     const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
     if(isNaN(d.getTime()))return esc(v);
-    return d.toLocaleDateString();
+    return window.dsDate(v)||esc(v);
   }
   async function load(){
     try{
@@ -8814,7 +8847,8 @@ body.officer-mode #emergencyNavBtn
       const data=await municipalApi.request('/api/pickups');
       const rows=data.pickups||[];
       if(!rows.length){box.innerHTML='<p class="complaint-empty">No pickup requests yet.</p>';return;}
-      box.innerHTML=rows.map(p=>'<div class="officer-row-card"><main><b>'+esc(p.scheduled_date||'')+'</b><span>'+esc(p.waste_type||'')+' • '+esc(p.address||'')+'</span></main>'
+      box.innerHTML=rows.map(p=>'<div class="officer-row-card"><div class="oc-top"><b>'+esc(window.dsDate(p.scheduled_date))+'</b><span class="oc-meta">'+esc(p.address||'')+'</span></div>'
+        +'<p class="oc-line">'+esc(p.waste_type||'')+'</p>'
         +(p.photo_url?'<img alt="Pickup photo" src="'+esc(base+p.photo_url)+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px">':'')+'</div>').join('');
     }catch(err){
       box.innerHTML='<p class="complaint-empty">'+esc(err.message||'Cannot load pickups.')+'</p>';
@@ -9848,7 +9882,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     if(!v)return '';
     const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
     if(isNaN(d.getTime()))return '';
-    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+    return window.dsDate(v);
   }
 
   // One row per complaint. The fields match the citizen list.
@@ -11701,7 +11735,7 @@ body.ds-shell #userWardMap .ward-label
   function fmt(v){
     if(!v)return '';
     const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
-    return isNaN(d.getTime())?'':d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+    return isNaN(d.getTime())?'':window.dsDate(v);
   }
   function ofWard(w){return all.filter(c=>String(c.ward||'')===w);}
 
@@ -11793,7 +11827,7 @@ body.ds-shell #userWardMap .ward-label
     if(!v)return '';
     const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
     if(isNaN(d.getTime()))return esc(v);
-    return d.toLocaleDateString();
+    return window.dsDate(v)||esc(v);
   }
   function render(list){
     if(!list.length){
@@ -11898,7 +11932,7 @@ body.ds-shell #userWardMap .ward-label
       const data=await window.municipalApi.request('/api/pickups',{method:'POST',formData:fd});
       const p=data.pickup||{};
       document.getElementById('garbageRequestId').textContent='GCP-'+String(p.id||'').padStart(4,'0');
-      document.getElementById('garbageSummary').textContent='Pickup on '+date.value+' between '+slot.value+'.';
+      document.getElementById('garbageSummary').textContent='Pickup on '+window.dsDate(date.value)+' between '+slot.value+'.';
       const gp=document.getElementById('garbagePhoto');
       if(gp){ if(p.photo_url){gp.src=p.photo_url;gp.style.display='block';} else {gp.style.display='none';} }
       form.hidden=true;
@@ -11938,7 +11972,7 @@ body.ds-shell #userWardMap .ward-label
   function fmt(v){
     if(!v)return '—';
     const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
-    return isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+    return isNaN(d.getTime())?'—':window.dsDate(v);
   }
 
   async function fill(){
@@ -12719,7 +12753,7 @@ body.ds-shell #userWardMap .ward-label
   function fmt(v){
     if(!v)return '—';
     const d=new Date(String(v).includes('T')?v:String(v).replace(' ','T')+'Z');
-    return isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+    return isNaN(d.getTime())?'—':window.dsDate(v);
   }
   function badge(s){
     const v=String(s||'Pending').toLowerCase();
