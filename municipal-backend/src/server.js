@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const multer = require('multer');
-const rateLimit = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { z } = require('zod');
 require('dotenv').config();
 
@@ -76,8 +76,20 @@ app.use(express.static(REPO_ROOT, { index: 'index.html' }));
 // 2. SECURITY: RATE LIMITING
 // ==========================================
 // The host sits in front of the app and puts the real address in a header.
-// Trust one proxy, so a limit counts the visitor and not the host itself.
+// Trust one proxy, so Express reads the forwarding header.
 app.set('trust proxy', 1);
+
+// The site sits behind Render and Cloudflare. They add the visitor as the first
+// entry of X-Forwarded-For, so that entry is the visitor's own address. The
+// direct connection address is only a fallback for a call with no header.
+function clientAddress(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string') {
+    const first = forwarded.split(',')[0].trim();
+    if (first) return first;
+  }
+  return req.ip ? ipKeyGenerator(req.ip) : 'unknown';
+}
 
 function answerTooMany(message) {
   return (req, res) => res.status(429).json({ ok: false, error: message });
@@ -94,6 +106,7 @@ const apiLimiter = rateLimit({
   max: READ_LIMIT,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientAddress,
   handler: answerTooMany('Too many requests. Please wait a few minutes and try again.')
 });
 
@@ -102,6 +115,7 @@ const writeLimiter = rateLimit({
   max: WRITE_LIMIT,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientAddress,
   handler: answerTooMany('Too many requests. Please wait a few minutes and try again.')
 });
 
@@ -110,6 +124,7 @@ const authLimiter = rateLimit({
   max: AUTH_LIMIT,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientAddress,
   handler: answerTooMany('Too many authentication attempts. Please try again after 15 minutes.')
 });
 
@@ -371,7 +386,7 @@ app.post('/api/auth/register', validate(registerSchema), async (req, res, next) 
 
 app.post('/api/auth/login', validate(loginSchema), async (req, res, next) => {
   const { email, password } = req.body;
-  const ip = req.ip;
+  const ip = clientAddress(req);
   try {
     if (!email || !password) {
       return res.status(400).json({ ok: false, error: 'Email and password are required.' });
