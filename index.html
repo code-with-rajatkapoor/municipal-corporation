@@ -2305,6 +2305,32 @@ const API_BASE=STATIC_COPY?LIVE_API
   :(location.protocol==='file:'||!location.hostname)?'http://localhost:4000':'';
 const AUTH_TOKEN_KEY='municipalAuthToken';
 const AUTH_USER_KEY='municipalAuthUser';
+// The free server sleeps after a quiet spell. A slow or failed answer usually
+// means it is waking, so wait, try a few times, then offer a Try again button.
+const WAKE={timeout:12000,tries:3,pause:2500};
+function wakeSleep(ms){return new Promise(r=>setTimeout(r,ms));}
+async function wakeFetch(url,init,onStatus){
+  for(let attempt=1;attempt<=WAKE.tries;attempt++){
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),WAKE.timeout);
+    // Tell the page after 2 seconds, so a sleeping server is never a blank wait.
+    const slow=setTimeout(()=>{if(onStatus)onStatus('slow',attempt);},2000);
+    try{
+      const res=await fetch(url,Object.assign({},init,{signal:controller.signal}));
+      clearTimeout(timer);clearTimeout(slow);
+      return res;
+    }catch(err){
+      clearTimeout(timer);clearTimeout(slow);
+      if(attempt===WAKE.tries)break;
+      if(onStatus)onStatus('retry',attempt);
+      await wakeSleep(WAKE.pause);
+    }
+  }
+  const err=new Error('The server did not answer. It can take a minute to wake up.');
+  err.waking=true;
+  throw err;
+}
+window.wakeFetch=wakeFetch;
 window.municipalApi={
   token(){return localStorage.getItem(AUTH_TOKEN_KEY)||''},
   user(){try{return JSON.parse(localStorage.getItem(AUTH_USER_KEY)||'null')}catch(e){return null}},
@@ -2318,8 +2344,25 @@ window.municipalApi={
     if(opt.formData){body=opt.formData;}
     else if(opt.body!==undefined){headers['Content-Type']='application/json';body=JSON.stringify(opt.body);}
     let res;
-    try{res=await fetch(API_BASE+path,{method:opt.method||'GET',headers,body});}
-    catch(e){throw new Error('Cannot reach the server at '+(API_BASE||location.origin)+'. Start the backend and try again.');}
+    const init={method:opt.method||'GET',headers,body};
+    try{
+      if(opt.wake){
+        res=await wakeFetch(API_BASE+path,init,opt.onStatus);
+      }else if(init.method==='GET'){
+        // A read must not hang for ever, so it stops and reports after a while.
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),WAKE.timeout);
+        try{res=await fetch(API_BASE+path,Object.assign({},init,{signal:controller.signal}));}
+        finally{clearTimeout(timer);}
+      }else{
+        res=await fetch(API_BASE+path,init);
+      }
+    }
+    catch(e){
+      const err=new Error('The server did not answer. It may be waking up. Try again.');
+      err.waking=true;
+      throw err;
+    }
     let data={};
     try{data=await res.json();}catch(e){}
     if(res.status===401){window.municipalApi.clearSession();}
@@ -2481,8 +2524,18 @@ document.getElementById('loginForm').addEventListener('submit',async function(ev
   // Show a loading state while the server checks the password.
   const btnLabel=btn?btn.textContent:'';
   if(btn){btn.disabled=true;btn.textContent='Signing in…';}
+  // A sleeping server is not a wrong password. Say what is happening and wait.
+  const wakeInfo=kind=>{
+    loginError.style.display='block';
+    loginError.style.background='rgba(163,230,53,.12)';
+    loginError.style.borderColor='rgba(163,230,53,.35)';
+    loginError.style.color='#d7f7a8';
+    loginError.textContent=kind==='slow'
+      ?'The server is waking up. This can take up to a minute. The page will try again by itself.'
+      :'The server is still waking up. Trying again…';
+  };
   try{
-    const data=await municipalApi.request('/api/auth/login',{method:'POST',body:{email,password}});
+    const data=await municipalApi.request('/api/auth/login',{method:'POST',body:{email,password},wake:true,onStatus:wakeInfo});
     const parts=String(data.user.name||'').trim().split(/\s+/);
     const first=parts[0]||'Citizen',last=parts.slice(1).join(' ');
     account={email,password,first,last,user:data.user};
@@ -2490,7 +2543,17 @@ document.getElementById('loginForm').addEventListener('submit',async function(ev
     loginError.textContent=`Welcome back, ${first}! Login successful.`;loginError.style.display='block';loginError.style.background='rgba(53,211,155,.13)';loginError.style.borderColor='rgba(53,211,155,.38)';loginError.style.color='#9ef4d1';
     launchApp('user');
   }catch(err){
-    loginError.textContent=err.message;loginError.style.display='block';
+    if(err.waking){
+      loginError.style.background='rgba(255,107,107,.12)';
+      loginError.style.borderColor='rgba(255,107,107,.38)';
+      loginError.style.color='#ffc2c2';
+      loginError.innerHTML=err.message+' <button class="ds-btn ds-btn--secondary login-retry" type="button">Try again</button>';
+      const retry=loginError.querySelector('.login-retry');
+      if(retry)retry.addEventListener('click',()=>{loginError.style.display='none';document.getElementById('loginForm').requestSubmit();});
+    }else{
+      loginError.textContent=err.message;
+    }
+    loginError.style.display='block';
   }finally{
     if(btn){btn.disabled=false;btn.textContent=btnLabel;}
   }
@@ -10331,12 +10394,19 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     const saved=municipalApi.user()||{};
     if(saved.email)document.getElementById('login-email').value=saved.email;
   }
+  // The free server sleeps, so a slow answer means it is waking, not that the
+  // session or the password is bad.
+  function wakeNote(kind){
+    setNote(kind==='slow'
+      ?'The server is waking up. This can take up to a minute…'
+      :'The server is still waking up. Trying again…');
+  }
   // Ask the server who this token belongs to.
   async function checkToken(){
     const token=municipalApi.token();
     if(!token)return {ok:false};
     try{
-      const res=await fetch(API_BASE+'/api/me',{headers:{Authorization:'Bearer '+token}});
+      const res=await wakeFetch(API_BASE+'/api/me',{headers:{Authorization:'Bearer '+token}},wakeNote);
       // A server error means the API is not working, so say so instead of asking for a login.
       if(res.status>=500)return {ok:false,network:true};
       // The server answered, so a bad or expired token means: show login.
@@ -10350,13 +10420,22 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
   }
   async function boot(){
     RETRY.hidden=true;
-    setNote('Checking your session…');
     const started=Date.now();
-    const result=await checkToken();
-    if(result.network){
-      setNote('Cannot reach the server. Check that the backend is running.');
-      RETRY.hidden=false;
-      return;
+    const token=municipalApi.token();
+    setNote(token?'Checking your session…':'Starting the server…');
+    let result;
+    if(token){
+      result=await checkToken();
+      if(result.network){
+        setNote('The server did not answer. It can take up to a minute to wake up.');
+        RETRY.hidden=false;
+        return;
+      }
+    }else{
+      // A first visit still asks the server, so a sleeping server shows the wait note.
+      try{await wakeFetch(API_BASE+'/api/health',{},wakeNote);}
+      catch(err){setNote(err.message);RETRY.hidden=false;return;}
+      result={ok:false};
     }
     // Wait for the minimum time, then fade to the right screen.
     const wait=Math.max(0,MIN_SPLASH-(Date.now()-started));
