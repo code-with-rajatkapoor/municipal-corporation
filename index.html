@@ -9293,7 +9293,10 @@ body.officer-mode #emergencyNavBtn
       msg.textContent='Password reset for '+email+'.';
       resetForm.reset();
     }catch(err){
-      msg.textContent=err.message;
+      // Show the rule itself (for example the password rule), not only a
+      // general note, so the admin knows what to change.
+      const field=err&&err.fields&&(err.fields.password||Object.values(err.fields)[0]);
+      msg.textContent=field||err.message;
     }
   });
 
