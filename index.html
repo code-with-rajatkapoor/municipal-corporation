@@ -2428,10 +2428,9 @@ registrationForm.addEventListener('submit',async function(event){
     const data=await municipalApi.request('/api/auth/register',{method:'POST',body:{name:(first+' '+last).trim(),email,password,phone:mobile}});
     account={email,password,first,last,user:data.user};
     municipalApi.setSession({...data.user,first,last,mobile},data.token);
-    document.getElementById('login-email').value=email;
-    document.getElementById('login-password').value='';
-    successMessage.style.display='block';showLoginCard();successMessage.style.display='block';
-    setTimeout(()=>document.getElementById('login-password').focus(),120);
+    // The server already gave us a token, so go straight into the app.
+    document.body.classList.remove('guest');
+    launchApp('user');
   }catch(err){
     if(err&&err.fields){
       if(err.fields.name)setError('first-name',err.fields.name);
