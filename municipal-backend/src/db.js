@@ -241,7 +241,21 @@ async function getOfficers() {
   return all('SELECT id, name, email, ward, department, created_at FROM users WHERE role = ? ORDER BY created_at DESC', ['officer']);
 }
 
+// An admin may turn an existing citizen into an officer. A second officer with
+// the same email is refused, because the email is the login name.
 async function createOfficer({ name, email, password, ward, department }) {
+  const existing = await get('SELECT id, role, name FROM users WHERE email = ?', [email]);
+  if (existing && existing.role === 'officer') {
+    const err = new Error('This person is already an officer.');
+    err.statusCode = 409;
+    throw err;
+  }
+  if (existing) {
+    const hashed = await bcrypt.hash(password, 10);
+    await run("UPDATE users SET name = ?, password = ?, role = 'officer', ward = ?, department = ?, active = 1 WHERE id = ?",
+      [name || existing.name, hashed, ward || null, department || null, existing.id]);
+    return getUserById(existing.id);
+  }
   return createUser({ name, email, password, role: 'officer', ward, department });
 }
 

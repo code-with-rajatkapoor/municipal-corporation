@@ -709,6 +709,9 @@ app.post('/api/admin/officers', requireAuth, requireRole('admin'), validate(z.ob
     const result = await db.createOfficer({ name, email, password, ward, department });
     res.status(201).json({ ok: true, ...result });
   } catch (err) {
+    if (err.statusCode === 409) {
+      return res.status(409).json({ ok: false, error: err.message });
+    }
     if (/UNIQUE constraint failed: users\.email/i.test(err.message)) {
       return res.status(409).json({ ok: false, error: 'This email is already registered. Please login.' });
     }
