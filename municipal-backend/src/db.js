@@ -445,6 +445,62 @@ async function getProofUrls(complaintId) {
   return rows.map((row) => '/api/files/' + row.id);
 }
 
+// B16: target days to fix a complaint, by category. This is the one place to
+// change the rule; a category not in the list gets the default of 3 days.
+const TARGET_DAYS = {
+  'Garbage / Sanitation': 2,
+  'Street Light': 3,
+  'Road Damage': 7,
+  'Water Supply / Leakage': 1,
+  'Drainage / Sewage': 3,
+  'Public Toilet': 2,
+  'Stray Animals': 3,
+  'Illegal Dumping': 2
+};
+const DEFAULT_TARGET_DAYS = 3;
+
+function targetDaysFor(category) {
+  return Object.prototype.hasOwnProperty.call(TARGET_DAYS, category) ? TARGET_DAYS[category] : DEFAULT_TARGET_DAYS;
+}
+
+// The same table as SQL, so the database works out the due date itself and no
+// list of complaints ever has to come to the phone for counting.
+function targetDaysSql(column) {
+  const whens = Object.keys(TARGET_DAYS)
+    .map((name) => "WHEN '" + name.replace(/'/g, "''") + "' THEN " + TARGET_DAYS[name])
+    .join(' ');
+  return 'CASE ' + column + ' ' + whens + ' ELSE ' + DEFAULT_TARGET_DAYS + ' END';
+}
+
+// The due date of a complaint row: created_at + target days of its category.
+function dueDateSql(alias) {
+  return "date(" + alias + ".created_at, '+' || (" + targetDaysSql(alias + '.category') + ") || ' days')";
+}
+
+// Whole days late for an unsolved complaint whose due date has passed, else 0.
+// Solved means Resolved, Closed or Rejected.
+function daysLateSql(alias) {
+  const due = dueDateSql(alias);
+  return "(CASE WHEN LOWER(COALESCE(" + alias + ".status, 'Pending')) NOT IN ('resolved', 'closed', 'rejected')"
+    + " AND date('now') > " + due
+    + " THEN CAST(julianday(date('now')) - julianday(" + due + ") AS INTEGER) ELSE 0 END)";
+}
+
+// The same two values in JavaScript, for one complaint at a time. Nothing is
+// stored, so a due date can never go stale.
+function dueFields(createdAt, category, status) {
+  const targetDays = targetDaysFor(category);
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(createdAt || '').trim());
+  if (!match) return { target_days: targetDays, due_date: null, days_late: 0 };
+  const created = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const due = created + targetDays * 86400000;
+  const now = new Date();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const solved = ['resolved', 'closed', 'rejected'].includes(String(status || 'Pending').trim().toLowerCase());
+  const daysLate = solved ? 0 : Math.max(0, Math.floor((today - due) / 86400000));
+  return { target_days: targetDays, due_date: new Date(due).toISOString().slice(0, 10), days_late: daysLate };
+}
+
 // A complaint stores all evidence paths as a JSON list. The first path also goes
 // into evidence_url so older code still finds one file.
 async function publicComplaint(row) {
@@ -465,7 +521,8 @@ async function publicComplaint(row) {
     evidence_url: urls[0] || null,
     evidence_urls: urls,
     proof_urls: await getProofUrls(row.id),
-    status_history: await getStatusHistory(row.id)
+    status_history: await getStatusHistory(row.id),
+    ...dueFields(row.created_at, row.category, row.status)
   };
 }
 
@@ -552,9 +609,10 @@ function complaintTitle(description) {
 }
 
 // Build the WHERE part once, so the admin list and the CSV use the same rows.
-function adminComplaintWhere({ q, status, ward, category, from, to }) {
+function adminComplaintWhere({ q, status, ward, category, from, to, late }) {
   const clauses = [];
   const params = [];
+  if (late === '1' || late === 1 || late === true) { clauses.push(daysLateSql('c') + ' > 0'); }
   if (status) { clauses.push('c.status = ?'); params.push(status); }
   if (ward) { clauses.push('c.ward = ?'); params.push(ward); }
   if (category) { clauses.push('c.category = ?'); params.push(category); }
@@ -583,7 +641,9 @@ async function adminComplaints(filters = {}) {
 
   const rows = await all(`
     SELECT c.*, u.name AS citizen_name, u.phone AS citizen_phone,
-      COALESCE((SELECT MAX(h.created_at) FROM complaint_status_history h WHERE h.complaint_id = c.id), c.created_at) AS last_update
+      COALESCE((SELECT MAX(h.created_at) FROM complaint_status_history h WHERE h.complaint_id = c.id), c.created_at) AS last_update,
+      ${dueDateSql('c')} AS due_date,
+      ${daysLateSql('c')} AS days_late
     FROM complaints c
     LEFT JOIN users u ON u.email = c.citizen_email
     ${where}
@@ -757,7 +817,11 @@ async function getAdminStats() {
     last7Days.push({ date: key, day: letters[d.getUTCDay()], count: dayMap.get(key) || 0 });
   }
 
-  return { total, byStatus, byWard, byCategory, avgResolveDays, last7Days };
+  // Complaints past their target date and not solved yet, counted in the database.
+  const lateRow = await get('SELECT COUNT(*) AS count FROM complaints c WHERE ' + daysLateSql('c') + ' > 0');
+  const lateNow = Number(lateRow ? lateRow.count : 0);
+
+  return { total, byStatus, byWard, byCategory, avgResolveDays, last7Days, lateNow };
 }
 
 // --- Feedback on resolved complaints ---
@@ -869,6 +933,8 @@ module.exports = {
   similarComplaints,
   adminComplaints,
   complaintTitle,
+  TARGET_DAYS,
+  DEFAULT_TARGET_DAYS,
   updateComplaintStatus,
   schedulePickup,
   getPickups,

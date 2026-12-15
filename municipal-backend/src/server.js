@@ -608,13 +608,14 @@ const adminFilterSchema = z.object({
   ward: z.enum(COMPLAINT_WARDS, { errorMap: () => ({ message: 'Choose a valid ward.' }) }).optional(),
   category: z.enum(COMPLAINT_CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category.' }) }).optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-01.').optional(),
-  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-01.').optional()
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-01.').optional(),
+  late: z.enum(['1'], { errorMap: () => ({ message: 'Choose a valid late filter.' }) }).optional()
 });
 
 function parseAdminFilters(query) {
   const text = (value) => (typeof value === 'string' ? value.trim() : '');
   const raw = {};
-  for (const key of ['q', 'status', 'ward', 'category', 'from', 'to']) {
+  for (const key of ['q', 'status', 'ward', 'category', 'from', 'to', 'late']) {
     const value = text(query[key]);
     if (value) raw[key] = value;
   }
@@ -656,6 +657,15 @@ app.get('/api/complaints/admin', requireAuth, requireRole('admin'), async (req, 
   }
 });
 
+// A date written the Indian way, as the sheet shows it: 17 Dec 2026.
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function indianDay(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+  if (!match) return '';
+  const month = SHORT_MONTHS[Number(match[2]) - 1];
+  return month ? Number(match[3]) + ' ' + month + ' ' + match[1] : '';
+}
+
 // Escape one CSV value. Text fields are quoted, so a comma in an address does
 // not break the file and a phone number stays text.
 function csvCell(value) {
@@ -674,7 +684,8 @@ app.get('/api/complaints/admin/export.csv', requireAuth, requireRole('admin'), a
     const day = (value) => (value ? String(value).slice(0, 10) : '');
     const lines = [[
       'Complaint Code', 'Title', 'Category', 'Ward', 'Address', 'Status',
-      'Citizen Name', 'Citizen Phone', 'Created Date', 'Last Update'
+      'Citizen Name', 'Citizen Phone', 'Created Date', 'Last Update',
+      'Target date', 'Days late'
     ].map(csvCell).join(',')];
     for (const complaint of result.complaints) {
       lines.push([
@@ -687,7 +698,9 @@ app.get('/api/complaints/admin/export.csv', requireAuth, requireRole('admin'), a
         complaint.citizen_name,
         complaint.citizen_phone,
         day(complaint.created_at),
-        day(complaint.last_update)
+        day(complaint.last_update),
+        indianDay(complaint.due_date),
+        Number(complaint.days_late) > 0 ? String(Number(complaint.days_late)) : ''
       ].map(csvCell).join(','));
     }
     // Use the Indian date, so the file shows today even just after midnight.

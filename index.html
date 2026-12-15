@@ -4794,6 +4794,18 @@ body:not(.officer-mode) #officerSectionBtn
         0
        </b>
       </div>
+     <div class="ds-stat">
+      <div class="ds-stat-top">
+       <span>
+        Late now
+       </span>
+       <i class="ds-dot late">
+       </i>
+      </div>
+      <b class="ds-num" id="adminStatLate">
+       0
+      </b>
+     </div>
      </div>
      <div class="ds-panel" id="adminAnnouncementsPanel">
       <div class="ds-panel-head">
@@ -4959,6 +4971,17 @@ body:not(.officer-mode) #officerSectionBtn
         To
        </label>
        <input class="ds-input" id="adminTo" type="date"/>
+       <label class="ds-label" for="adminLate">
+        Late
+       </label>
+       <select class="ds-input" id="adminLate">
+        <option value="">
+         All complaints
+        </option>
+        <option value="1">
+         Late only
+        </option>
+       </select>
        <div class="admin-filter-actions">
         <button class="ds-btn ds-btn--secondary" id="adminReset" type="button">
          Clear filters
@@ -6942,7 +6965,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     ].map(r=>'<div class="track-row"><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join('');
     return '<div class="track-summary">'+rows
       +'<div class="track-row"><span>Current status</span><b class="track-status">'+esc(c.status||'Pending')+'</b></div>'
-      +'</div>';
+      +'</div>'+(window.mccTarget?window.mccTarget(c):'');
   }
   function timelineHtml(c,withProof){
     const history=Array.isArray(c.status_history)?c.status_history:[];
@@ -7008,6 +7031,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     const reply=c.officer_response?('<div class="ds-track-reply"><b>Official reply</b><p>'+esc(c.officer_response)+'</p></div>'):'';
     return '<div class="ds-track-head"><p class="ds-track-cat">'+(ICONS[c.category]||'📄')+' '+esc(c.category||'Civic complaint')+'</p>'
       +'<span class="status '+statusClass(c.status||'Pending')+'">'+esc(c.status||'Pending')+'</span></div>'
+      +(window.mccTarget?window.mccTarget(c):'')
       +'<div class="ds-track-grid">'+cells+'</div>'+reply;
   }
   window.showComplaintTrack=async function(code,fallback){
@@ -9474,6 +9498,22 @@ body.officer-mode #emergencyNavBtn
 })();
   </script>
   <script>
+  // Target date line (B16): "Target: 17 Dec 2026", and "Late by 3 days" when
+  // late, in the calm amber colour. A solved complaint shows the target only.
+  (function () {
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    window.mccTarget = function (c) {
+      if (!c || !c.due_date) return '';
+      var when = String(c.due_date);
+      try { if (window.dsDate) when = window.dsDate(c.due_date); } catch (e) {}
+      var late = Number(c.days_late) || 0;
+      var line = 'Target: ' + esc(when);
+      if (late > 0) line += ' · <span class="ds-target-late">Late by ' + late + (late === 1 ? ' day' : ' days') + '</span>';
+      return '<p class="ds-target">' + line + '</p>';
+    };
+  })();
+  </script>
+  <script>
   // Work done photos (B15). Each one is private, so it comes with the login
   // token and stays as a short-lived copy in the page. A tap opens the full one.
   (function () {
@@ -10600,11 +10640,14 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     const files=(c.evidence_urls||[]).length;
     const kind=statusClass(c.status);
     const meta=[c.ward,c.category].filter(Boolean).join(' • ');
+    const lateDays=Number(c.days_late)||0;
+    const lateNote=lateDays>0?('<span class="oc-late">'+(lateDays===1?'1 day late':lateDays+' days late')+'</span>'):'';
     return '<div class="officer-row-card" data-code="'+esc(c.complaint_code)+'">'
       +'<div class="oc-top"><b>'+esc(c.complaint_code)+'</b>'
-      +'<span class="admin-badge admin-badge--'+kind+'">'+esc(c.status||'Pending')+'</span></div>'
+      +'<span class="admin-badge admin-badge--'+kind+'">'+esc(c.status||'Pending')+'</span>'
+      +(lateDays>0?'<span class="admin-badge admin-badge--late">Late</span>':'')+'</div>'
       +'<p class="oc-line">'+(ICONS[c.category]||'📄')+' '+esc(meta||'Civic complaint')+'</p>'
-      +'<div class="oc-bottom"><span class="oc-meta">'+(date?'Submitted '+esc(date)+' · ':'')+'📎 '+files+' file'+(files===1?'':'s')+'</span>'
+      +'<div class="oc-bottom"><span class="oc-meta">'+(date?'Submitted '+esc(date)+' · ':'')+'📎 '+files+' file'+(files===1?'':'s')+(lateNote?' · '+lateNote:'')+'</span>'
       +'<button class="officer-open-complaint" type="button">Open</button></div></div>';
   }
 
@@ -10658,6 +10701,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
         set('adminStatPending',stats.pending);
         set('adminStatProgress',stats.inProgress);
         set('adminStatResolved',stats.resolved);
+        set('adminStatLate',stats.lateNow);
       }catch(e){}
       // Admin corrections list.
       try{
@@ -14148,6 +14192,12 @@ body.ds-shell #userWardMap .ward-label
   {
     display:none
   }
+  #adminViewModal .ds-target,
+  #adminViewModal .ds-target-late
+  {
+    color:#000!important;
+    font-weight:600
+  }
   .av-block,
   .av-cell,
   .av-history li
@@ -14174,6 +14224,7 @@ body.ds-shell #userWardMap .ward-label
   const category=document.getElementById('adminCategory');
   const fromInput=document.getElementById('adminFrom');
   const toInput=document.getElementById('adminTo');
+  const lateFilter=document.getElementById('adminLate');
   const reset=document.getElementById('adminReset');
   const csvBtn=document.getElementById('adminCsv');
   const count=document.getElementById('adminRowCount');
@@ -14200,6 +14251,10 @@ body.ds-shell #userWardMap .ward-label
     const kind=v==='resolved'?'resolved':v==='in progress'?'progress':(v==='rejected'||v==='closed')?'danger':'pending';
     return '<span class="admin-badge admin-badge--'+kind+'">'+esc(s||'Pending')+'</span>';
   }
+  function lateText(n){
+    const days=Number(n)||0;
+    return days===1?'1 day late':days+' days late';
+  }
   function isAdmin(){
     const user=window.municipalApi&&window.municipalApi.user();
     return !!window.municipalApi.token()&&!!user&&user.role==='admin';
@@ -14215,6 +14270,7 @@ body.ds-shell #userWardMap .ward-label
     if(category&&category.value)filters.category=category.value;
     if(fromInput&&fromInput.value)filters.from=fromInput.value;
     if(toInput&&toInput.value)filters.to=toInput.value;
+    if(lateFilter&&lateFilter.value)filters.late=lateFilter.value;
     return filters;
   }
   function queryString(filters){
@@ -14225,8 +14281,12 @@ body.ds-shell #userWardMap .ward-label
 
   function draw(){
     const start=(page-1)*PAGE_SIZE;
+    const lateOnly=!!(lateFilter&&lateFilter.value);
     if(count){
-      if(total>PAGE_SIZE){
+      if(lateOnly){
+        // Late only: the count is the number of late complaints that match.
+        count.textContent=total?('Showing '+(start+1)+'–'+(start+shown.length)+' of '+total+' late.'):'Showing 0 of 0 late.';
+      }else if(total>PAGE_SIZE){
         count.textContent='Showing '+(start+1)+'–'+(start+shown.length)+' of '+total+' matches ('+allTotal+' complaints).';
       }else{
         count.textContent='Showing '+total+' of '+allTotal+' complaints.';
@@ -14241,12 +14301,12 @@ body.ds-shell #userWardMap .ward-label
       return;
     }
     tbody.innerHTML=shown.map(c=>'<tr>'
-      +'<td>'+esc(c.complaint_code)+'</td>'
+      +'<td>'+esc(c.complaint_code)+(Number(c.days_late)>0?' <span class="admin-badge admin-badge--late">Late</span>':'')+'</td>'
       +'<td>'+esc(c.title||'—')+'</td>'
       +'<td class="sub">'+esc(c.citizen_name||c.citizen_email||'—')+'</td>'
       +'<td class="sub">'+esc(c.ward||'—')+'</td>'
       +'<td>'+esc(c.category||'—')+'</td>'
-      +'<td class="sub">'+fmt(c.created_at)+'</td>'
+      +'<td class="sub">'+fmt(c.created_at)+(Number(c.days_late)>0?'<br><span class="late-text">'+lateText(c.days_late)+'</span>':'')+'</td>'
       +'<td>'+badge(c.status)+'</td>'
       +'<td><button class="admin-view-btn" data-view="'+esc(c.complaint_code)+'" type="button">View</button></td>'
       +'</tr>').join('');
@@ -14278,10 +14338,10 @@ body.ds-shell #userWardMap .ward-label
 
   // Typing waits a moment, so the server is not asked on every key press.
   if(search)search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(restart,300);});
-  [status,ward,category,fromInput,toInput].forEach(el=>{if(el)el.addEventListener('change',restart);});
+  [status,ward,category,fromInput,toInput,lateFilter].forEach(el=>{if(el)el.addEventListener('change',restart);});
   if(reset)reset.addEventListener('click',()=>{
     if(search)search.value='';
-    [status,ward,category,fromInput,toInput].forEach(el=>{if(el)el.value='';});
+    [status,ward,category,fromInput,toInput,lateFilter].forEach(el=>{if(el)el.value='';});
     restart();
   });
   if(prev)prev.addEventListener('click',()=>{if(page>1){page--;load();}});
@@ -14336,6 +14396,7 @@ body.ds-shell #userWardMap .ward-label
       +'<div class="av-cell"><span>Citizen</span><b>'+esc(c.citizen_name||'—')+'</b></div>'
       +'<div class="av-cell"><span>Phone</span><b>'+esc(c.citizen_phone||'—')+'</b></div>'
       +'</div>');
+    if(c.due_date&&window.mccTarget)parts.push('<div class="av-target-line">'+window.mccTarget(c)+'</div>');
     parts.push('<div class="av-block"><h3>Address</h3><p>'+esc(c.address||'—')+'</p></div>');
     parts.push('<div class="av-block"><h3>Description</h3><p>'+esc(c.description||'—')+'</p></div>');
     if(history.length){
@@ -14886,6 +14947,46 @@ body.ds-shell #userWardMap .ward-label
   color:var(--ds-text);
   font-size:13px;
   line-height:1.55
+}
+/* Late line and badge (B16): calm amber or info, never alarm red. */
+.ds-target
+{
+  margin:8px 0 0;
+  color:var(--ds-muted);
+  font-size:13px;
+  line-height:1.45
+}
+.ds-target-late
+{
+  color:var(--ds-warn);
+  font-weight:600
+}
+.av-target-line
+{
+  margin:10px 0 0
+}
+.av-target-line .ds-target
+{
+  margin:0
+}
+.admin-badge--late
+{
+  border-color:rgba(251,191,36,.4);
+  background:rgba(251,191,36,.14);
+  color:var(--ds-warn)
+}
+.late-text,.oc-late
+{
+  color:var(--ds-warn);
+  font-weight:600
+}
+.late-text
+{
+  font-size:12px
+}
+.ds-dot.late
+{
+  background:var(--ds-warn)
 }
 /* Work done photos (B15): small tiles under a status entry and on a sheet. */
 .oc-proof
