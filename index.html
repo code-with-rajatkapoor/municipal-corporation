@@ -3893,6 +3893,19 @@ body:not(.officer-mode) #officerSectionBtn
       </option>
      </select>
      <div class="ds-wizard">
+      <!-- B20: a draft kept on this device. It waits here until the citizen chooses. -->
+      <div class="ds-draft" hidden="" id="dsDraftBar">
+       <p class="ds-draft-text" id="dsDraftText">
+       </p>
+       <div class="ds-draft-actions">
+        <button class="ds-btn ds-btn--primary" id="dsDraftContinue" type="button">
+         Continue it
+        </button>
+        <button class="ds-btn ds-btn--secondary" id="dsDraftDelete" type="button">
+         Delete it
+        </button>
+       </div>
+      </div>
       <div class="ds-wizard-top">
        <div class="ds-wizard-meta">
         <span>
@@ -4053,6 +4066,8 @@ body:not(.officer-mode) #officerSectionBtn
         </button>
        </div>
       </div>
+      <p class="ds-offline" hidden="" id="dsOfflineNote" role="alert">
+      </p>
       <div class="ds-wizard-actions">
        <button class="ds-btn ds-btn--secondary" hidden="" id="dsBack" type="button">
         Back
@@ -6892,16 +6907,25 @@ window.mccSubmitComplaint=async function(){
   const data=await municipalApi.request('/api/complaints',{method:'POST',formData:form});
   document.getElementById('successComplaintId').textContent=data.complaint.complaint_code;
   document.getElementById('successModal').classList.add('open');
+  if(window.mccDraft){window.mccDraft.clear();window.mccDraft.offline(false);}
   document.getElementById('description').value='';
   if(typeof window.refreshCitizenComplaints==='function')window.refreshCitizenComplaints();
  }catch(err){
   if(err&&err.fields){
-    if(err.fields.description)error('dsDescError',err.fields.description);
-    if(err.fields.category)error('dsCategoryError',err.fields.category);
-    if(err.fields.ward)error('dsWardError',err.fields.ward);
-    if(err.fields.address)error('dsAddressError',err.fields.address);
+    // The field errors live in the wizard script, so reach them through it.
+    const fe=(window.mccDraft&&window.mccDraft.fieldError)||function(){};
+    if(err.fields.description)fe('dsDescError',err.fields.description);
+    if(err.fields.category)fe('dsCategoryError',err.fields.category);
+    if(err.fields.ward)fe('dsWardError',err.fields.ward);
+    if(err.fields.address)fe('dsAddressError',err.fields.address);
   }
-  toast(err.message);
+  if(!err||!err.status){
+   // B20: no answer from the server. Keep the draft and the step, and say so.
+   if(window.mccDraft){window.mccDraft.saveNow();window.mccDraft.offline();}
+   else toast('No internet. Your complaint is saved on this phone. Try again when you have a signal.');
+  }else{
+   toast(err.message);
+  }
  }finally{
   btn.disabled=false;btn.textContent='Submit Complaint';
  }
@@ -12795,6 +12819,7 @@ body.ds-shell #userWardMap .ward-label
     // Move focus to the new step so keyboard and screen reader users follow.
     const heading=steps[step].querySelector('h2,label,input');
     if(heading&&heading.focus)heading.focus({preventScroll:true});
+    queueSave();
   }
 
   // Step 1: category cards replace the old dropdown.
@@ -12899,6 +12924,7 @@ body.ds-shell #userWardMap .ward-label
     });
     error('dsPhotoError',problems.join(' '));
     syncFiles();
+    queueSave();
   }
   fileInput.addEventListener('change',()=>addFiles(fileInput.files));
   thumbs.addEventListener('click',e=>{
@@ -12907,6 +12933,7 @@ body.ds-shell #userWardMap .ward-label
     picked.splice(Number(btn.dataset.index),1);
     error('dsPhotoError','');
     syncFiles();
+    queueSave();
   });
   $('dsChoose').addEventListener('click',()=>fileInput.click());
   ['dragenter','dragover'].forEach(type=>drop.addEventListener(type,e=>{
@@ -13049,6 +13076,176 @@ body.ds-shell #userWardMap .ward-label
     show:simShow,
     hide:simHide
   };
+  // ---- B20: a draft kept on this device ----
+  // The draft stays in this browser only. It can hold the citizen's words and a
+  // small photo before they press submit, so it is never sent to the server.
+  const DRAFT_KEY='mccComplaintDraftV1';
+  const draftBar=$('dsDraftBar'),draftText=$('dsDraftText'),offlineNote=$('dsOfflineNote');
+  const previews=new Map();
+  let saveTimer=null,restoring=false;
+  // var, so setStep can call queueSave before this block has run.
+  var draftReady=false;
+
+  function draftOwner(){
+    const u=(window.municipalApi&&window.municipalApi.user)?window.municipalApi.user():null;
+    return u&&u.email?String(u.email).toLowerCase():'guest';
+  }
+  function readDraft(){
+    try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');return d&&d.v===1?d:null;}catch(e){return null;}
+  }
+  // A guest draft is offered after sign-in too; another account's draft is not.
+  function visibleDraft(){
+    const d=readDraft();
+    if(!d)return null;
+    return (d.owner===draftOwner()||d.owner==='guest')?d:null;
+  }
+  function draftHasContent(){
+    return !!($('category').value||$('ward').value||$('address').value.trim()||$('description').value.trim()||picked.length);
+  }
+  function makePreview(file){
+    return new Promise(resolve=>{
+      if(!file||!file.type||!file.type.startsWith('image/'))return resolve('');
+      const url=URL.createObjectURL(file);
+      const img=new Image();
+      img.onload=()=>{
+        URL.revokeObjectURL(url);
+        // 320 px is enough to show the photo again and keeps the draft tiny.
+        const scale=Math.min(1,320/Math.max(img.naturalWidth||320,img.naturalHeight||320));
+        const w=Math.max(1,Math.round((img.naturalWidth||320)*scale));
+        const h=Math.max(1,Math.round((img.naturalHeight||240)*scale));
+        const canvas=document.createElement('canvas');
+        canvas.width=w;
+        canvas.height=h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        canvas.toBlob(blob=>{
+          if(!blob)return resolve('');
+          const fr=new FileReader();
+          fr.onload=()=>resolve(String(fr.result||''));
+          fr.onerror=()=>resolve('');
+          fr.readAsDataURL(blob);
+        },'image/jpeg',0.6);
+      };
+      img.onerror=()=>{URL.revokeObjectURL(url);resolve('');};
+      img.src=url;
+    });
+  }
+  function saveDraftNow(){
+    if(restoring||!draftReady)return;
+    if(!draftHasContent()){
+      try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
+      return;
+    }
+    const photos=picked.filter(f=>previews.get(f)).map(f=>({name:f.name||'photo.jpg',dataUrl:previews.get(f)}));
+    const data={
+      v:1,owner:draftOwner(),savedAt:new Date().toISOString(),step,
+      category:$('category').value||'',
+      ward:$('ward').value||'',
+      wardText:wardInput?wardInput.value:'',
+      address:$('address').value||'',
+      description:$('description').value||'',
+      priority:$('priority')?$('priority').value:'',
+      photos
+    };
+    try{localStorage.setItem(DRAFT_KEY,JSON.stringify(data));}catch(e){}
+  }
+  function queueSave(){
+    if(!draftReady||restoring)return;
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>{
+      [...previews.keys()].forEach(f=>{if(!picked.includes(f))previews.delete(f);});
+      const missing=picked.filter(f=>!previews.has(f));
+      if(missing.length)Promise.all(missing.map(f=>makePreview(f).then(url=>previews.set(f,url)))).then(saveDraftNow);
+      else saveDraftNow();
+    },250);
+  }
+  function refreshDraftBar(){
+    if(!draftBar)return;
+    // While the form has answers, the form itself is the draft and no line is needed.
+    if(draftHasContent()){draftBar.hidden=true;return;}
+    const d=visibleDraft();
+    if(!d){draftBar.hidden=true;return;}
+    const when=window.dsDate?window.dsDate(d.savedAt):'';
+    draftText.textContent='You have an unsent complaint from '+(when||'earlier')+'.';
+    draftBar.hidden=false;
+  }
+  function deleteDraft(){
+    clearTimeout(saveTimer);
+    try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
+    if(draftBar)draftBar.hidden=true;
+  }
+  async function continueDraft(){
+    const d=visibleDraft();
+    if(!d)return;
+    restoring=true;
+    $('category').value=d.category||'';
+    cards.forEach(c=>c.setAttribute('aria-checked',c.dataset.value===$('category').value?'true':'false'));
+    wardSelect.value=d.ward||'';
+    wardInput.value=d.wardText||d.ward||'';
+    address.value=d.address||'';
+    description.value=d.description||'';
+    if($('priority')&&d.priority)$('priority').value=d.priority;
+    $('dsAddressCount').textContent=String(address.value.length);
+    $('dsDescCount').textContent=String(description.value.length);
+    // Photos come back from the small preview kept on the device.
+    picked=[];
+    previews.clear();
+    const list=Array.isArray(d.photos)?d.photos.slice(0,MAX_FILES):[];
+    for(const ph of list){
+      try{
+        // Decode the small preview here; the page policy blocks fetch on data: URLs.
+        const m=/^data:([^;,]+);base64,(.*)$/.exec(String(ph&&ph.dataUrl||''));
+        if(!m)continue;
+        const bin=atob(m[2]);
+        const bytes=new Uint8Array(bin.length);
+        for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+        if(!bytes.length)continue;
+        const file=new File([bytes],ph.name||'saved-photo.jpg',{type:m[1]});
+        picked.push(file);
+        previews.set(file,ph.dataUrl);
+      }catch(e){}
+    }
+    syncFiles();
+    setStep(Number(d.step)||0);
+    restoring=false;
+    draftBar.hidden=true;
+    if(offlineNote)offlineNote.hidden=true;
+    // The draft now belongs to whoever continued it, so the next account on
+    // this device does not see it.
+    saveDraftNow();
+  }
+  if(draftBar){
+    $('dsDraftContinue').addEventListener('click',continueDraft);
+    $('dsDraftDelete').addEventListener('click',deleteDraft);
+  }
+  description.addEventListener('input',queueSave);
+  address.addEventListener('input',queueSave);
+  wardInput.addEventListener('input',queueSave);
+  wardList.addEventListener('click',queueSave);
+  $('priority').addEventListener('change',queueSave);
+  cards.forEach(card=>card.addEventListener('click',queueSave));
+  // The line is checked when the New Complaint page opens, so a draft made
+  // before sign-in is offered after sign-in as well.
+  const newPage=$('new');
+  if(newPage&&window.MutationObserver){
+    new MutationObserver(()=>{if(newPage.classList.contains('active'))refreshDraftBar();})
+      .observe(newPage,{attributes:true,attributeFilter:['class']});
+  }
+  window.mccDraft={
+    saveNow(){clearTimeout(saveTimer);saveDraftNow();},
+    clear(){clearTimeout(saveTimer);try{localStorage.removeItem(DRAFT_KEY);}catch(e){}if(draftBar)draftBar.hidden=true;},
+    fieldError(id,msg){error(id,msg);},
+    offline(show){
+      if(!offlineNote)return;
+      if(show===false){offlineNote.hidden=true;offlineNote.textContent='';return;}
+      offlineNote.textContent='No internet. Your complaint is saved on this phone. Try again when you have a signal.';
+      offlineNote.hidden=false;
+      // Keep the line clear of the sticky step buttons.
+      try{offlineNote.scrollIntoView({block:'center'});}catch(e){}
+    }
+  };
+  draftReady=true;
+  refreshDraftBar();
+
   const success=$('successModal');
   if(success){
     new MutationObserver(()=>{if(success.classList.contains('open'))reset();})
@@ -16746,6 +16943,59 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   font-size:12px
 }
 .admin-bulk-note:empty
+{
+  display:none
+}
+  </style>
+  <style>
+/* Draft line and offline line for the complaint wizard (B20). */
+.ds-draft
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 10px;
+  align-items:center;
+  justify-content:space-between;
+  margin:0 0 14px;
+  padding:10px 12px;
+  border:1px solid var(--ds-border);
+  border-left:3px solid var(--ds-primary);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.ds-draft[hidden]
+{
+  display:none
+}
+.ds-draft-text
+{
+  flex:1 1 160px;
+  margin:0;
+  color:var(--ds-text);
+  font-size:13px
+}
+.ds-draft-actions
+{
+  display:flex;
+  gap:8px
+}
+.ds-draft-actions .ds-btn
+{
+  min-height:40px;
+  padding:8px 12px;
+  font-size:12px
+}
+.ds-offline
+{
+  margin:12px 0 0;
+  padding:10px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-text);
+  font-size:13px
+}
+.ds-offline[hidden]
 {
   display:none
 }
