@@ -80,10 +80,14 @@ const REPO_ROOT = path.join(__dirname, '../..');
 app.use(express.static(REPO_ROOT, {
   index: 'index.html',
   setHeaders(res, filePath) {
-    // The page must be checked on every visit, so nobody keeps an old copy of
-    // the app. A small file such as the icon can stay for a day.
-    if (/\.html$/i.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
-    else res.setHeader('Cache-Control', 'public, max-age=86400');
+    // The page, the service worker and the manifest must be checked on every
+    // visit, so nobody keeps an old copy of the app. A small file such as the
+    // icon can stay for a day.
+    if (/\.html$/i.test(filePath) || /\.webmanifest$/i.test(filePath) || /[\\/]sw\.js$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
   }
 }));
 

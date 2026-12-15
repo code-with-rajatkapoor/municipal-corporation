@@ -18,8 +18,10 @@ Useful notes:
 -->
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <meta content="#0b67b2" name="theme-color"/>
+  <meta content="#0B1220" name="theme-color"/>
   <link href="favicon.svg" rel="icon" type="image/svg+xml"/>
+  <link href="/manifest.webmanifest" rel="manifest"/>
+  <link href="/icons/icon-192.png" rel="apple-touch-icon"/>
   <title>
    Municipal Corporation • Citizen Complaint Portal
   </title>
@@ -3742,6 +3744,26 @@ body:not(.officer-mode) #officerSectionBtn
         <span>
         </span>
        </div>
+      </div>
+     </div>
+     <!-- A quiet hint that the portal can go on the home screen. It sits in
+          the page, never over a form or a button, and can be closed for good. -->
+     <div class="ds-panel" hidden="" id="installHint">
+      <div class="ds-panel-head">
+       <h2>
+        Add to your home screen
+       </h2>
+      </div>
+      <p class="ds-hero-line" style="margin:0 0 12px">
+       Open the portal like an app, with one tap.
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+       <button class="ds-btn ds-btn--primary" id="installAdd" type="button">
+        Add
+       </button>
+       <button class="ds-btn ds-btn--ghost" id="installNo" type="button">
+        Don't show again
+       </button>
       </div>
      </div>
     </section>
@@ -9387,6 +9409,73 @@ body.officer-mode #emergencyNavBtn
   window.addEventListener('admin-officers-refresh',function(){setTimeout(loadOfficers,150);});
   if(window.municipalApi&&municipalApi.token())setTimeout(loadOfficers,300);
 })();
+  </script>
+  <script>
+  // The portal can go on the home screen. Chrome offers this through an event.
+  // The hint shows once per visit, never covers a form, and can be closed for
+  // good. If the browser has no offer, nothing shows and nothing is logged.
+  (function () {
+    var hint = document.getElementById('installHint');
+    var addBtn = document.getElementById('installAdd');
+    var noBtn = document.getElementById('installNo');
+    if (!hint || !addBtn || !noBtn) return;
+    try {
+      if (window.matchMedia('(display-mode: standalone)').matches) return;
+      if (localStorage.getItem('mccInstallHidden') === '1') return;
+    } catch (e) { return; }
+    var offer = null;
+    var waiting = false;
+    // The home page is the only place the hint sits. It waits there until the
+    // person is on that page, so it never sits on the login form.
+    function homeVisible() {
+      var shell = document.getElementById('appShell');
+      var home = document.getElementById('home');
+      return !!(shell && shell.classList.contains('active') && home && home.classList.contains('active'));
+    }
+    function showHint() {
+      if (!waiting || !homeVisible()) return;
+      waiting = false;
+      try { sessionStorage.setItem('mccInstallSeen', '1'); } catch (e) {}
+      hint.hidden = false;
+    }
+    window.addEventListener('beforeinstallprompt', function (event) {
+      // Keep the browser's own banner away; the page shows a quieter hint.
+      event.preventDefault();
+      offer = event;
+      try { if (sessionStorage.getItem('mccInstallSeen') === '1') return; } catch (e) { return; }
+      waiting = true;
+      showHint();
+    });
+    var shell = document.getElementById('appShell');
+    if (shell && window.MutationObserver) {
+      new MutationObserver(showHint).observe(shell, { attributes: true, attributeFilter: ['class'] });
+    }
+    document.addEventListener('click', function () { setTimeout(showHint, 60); });
+    addBtn.addEventListener('click', function () {
+      hint.hidden = true;
+      if (!offer) return;
+      var pending = offer;
+      offer = null;
+      pending.prompt();
+      if (pending.userChoice && pending.userChoice.then) pending.userChoice.then(function () {}).catch(function () {});
+    });
+    noBtn.addEventListener('click', function () {
+      hint.hidden = true;
+      waiting = false;
+      try { localStorage.setItem('mccInstallHidden', '1'); } catch (e) {}
+    });
+  })();
+  </script>
+  <script>
+  // Keep the app on the phone and never show an old copy of the page: the
+  // worker reads the page from the network first and uses its cache only when
+  // the line is down. A missing worker must not log an error.
+  (function () {
+    if (!('serviceWorker' in navigator)) return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {});
+    });
+  })();
   </script>
   </body>
 </html>

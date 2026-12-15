@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html data-theme="dark" lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <meta content="#0B1220" name="theme-color"/>
+  <title>Offline • Municipal Citizen Portal</title>
+  <style>
+   :root{--bg:#0B1220;--surface:#151E2E;--border:#243349;--text:#E2E8F0;--muted:#94A3B8;--lime:#A3E635}
+   *{box-sizing:border-box}
+   body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.5;display:flex;flex-direction:column}
+   header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border);background:var(--surface)}
+   .mark{width:36px;height:36px;border-radius:10px;background:var(--bg);border:1px solid var(--border);display:grid;place-items:center;font-size:18px}
+   header b{font-size:16px;letter-spacing:.01em}
+   header span{display:block;color:var(--muted);font-size:12px}
+   main{flex:1;display:grid;place-items:center;padding:28px 20px}
+   .card{max-width:420px;width:100%;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px}
+   h1{font-size:20px;margin:0 0 8px}
+   p{margin:0 0 20px;color:var(--muted)}
+   button{width:100%;min-height:46px;border:0;border-radius:10px;background:var(--lime);color:#0B1220;font-weight:600;font-size:15px;cursor:pointer}
+   button:focus-visible{outline:3px solid #94A3B8;outline-offset:2px}
+  </style>
+ </head>
+ <body>
+  <header>
+   <div aria-hidden="true" class="mark">🏛</div>
+   <div>
+    <b>Municipal Citizen Portal</b>
+    <span>Complaint &amp; Civic Services</span>
+   </div>
+  </header>
+  <main>
+   <div class="card">
+    <h1>You are offline</h1>
+    <p>You are offline. Check your connection and try again.</p>
+    <button id="retry" type="button">Try again</button>
+   </div>
+  </main>
+  <script>
+   document.getElementById('retry').addEventListener('click', function () { location.reload(); });
+  </script>
+ </body>
+</html>
