@@ -4038,6 +4038,21 @@ body:not(.officer-mode) #officerSectionBtn
        <div class="ds-thumbs" id="dsThumbs">
        </div>
       </div>
+      <div aria-live="polite" class="ds-similar" hidden="" id="similarPanel">
+       <p class="ds-similar-title">
+        A complaint like this is already open.
+       </p>
+       <div id="similarList">
+       </div>
+       <div class="ds-similar-actions">
+        <button class="ds-btn ds-btn--primary" id="similarFollow" type="button">
+         Follow this complaint
+        </button>
+        <button class="ds-btn ds-btn--secondary" id="similarSend" type="button">
+         Send mine anyway
+        </button>
+       </div>
+      </div>
       <div class="ds-wizard-actions">
        <button class="ds-btn ds-btn--secondary" hidden="" id="dsBack" type="button">
         Back
@@ -6517,6 +6532,21 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 document.getElementById('submitComplaint').addEventListener('click',async()=>{
  const desc=document.getElementById('description').value.trim();
  if(!desc){toast('Please add a short description first.');document.getElementById('description').focus();return}
+ // B14: a short, silent look for an open complaint like this one. The hint is
+ // not a failure: if the check fails or is slow, the complaint is sent as before.
+ const btn=document.getElementById('submitComplaint');
+ const sim=window.mccSimilar;
+ if(sim&&!sim.skipped()){
+  btn.disabled=true;
+  const rows=await sim.lookup();
+  btn.disabled=false;
+  if(rows.length){sim.show(rows);return}
+ }
+ await window.mccSubmitComplaint();
+});
+window.mccSubmitComplaint=async function(){
+ const desc=document.getElementById('description').value.trim();
+ if(!desc){toast('Please add a short description first.');document.getElementById('description').focus();return}
  const btn=document.getElementById('submitComplaint');
  btn.disabled=true;btn.textContent='Submitting…';
  try{
@@ -6552,7 +6582,7 @@ document.getElementById('submitComplaint').addEventListener('click',async()=>{
  }finally{
   btn.disabled=false;btn.textContent='Submit Complaint';
  }
-});
+};
 document.getElementById('successClose').addEventListener('click',()=>{document.getElementById('successModal').classList.remove('open');page('complaints')});
 document.getElementById('successModal').addEventListener('click',e=>{if(e.target.id==='successModal'){document.getElementById('successModal').classList.remove('open');page('complaints')}});
 let rating=0;document.querySelectorAll('#stars button').forEach((b,i)=>b.addEventListener('click',()=>{rating=i+1;document.querySelectorAll('#stars button').forEach((x,j)=>x.classList.toggle('on',j<rating))}));document.getElementById('sendFeedback').addEventListener('click',async()=>{if(!rating){toast('Please select a rating.');return}const m=document.getElementById('feedbackModal');const code=m&&m.dataset.complaintId;const btn=document.getElementById('sendFeedback');const label=btn.textContent;btn.disabled=true;btn.textContent='Sending…';try{await municipalApi.request('/api/complaints/'+encodeURIComponent(code)+'/feedback',{method:'POST',body:{rating,comment:document.getElementById('feedbackText').value.trim()}});m.classList.remove('open');toast('Thank you! Your feedback was recorded.')}catch(e){toast(e.message||'Could not save feedback.')}finally{btn.disabled=false;btn.textContent=label;}});
@@ -6956,7 +6986,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       +'<span class="status '+statusClass(c.status||'Pending')+'">'+esc(c.status||'Pending')+'</span></div>'
       +'<div class="ds-track-grid">'+cells+'</div>'+reply;
   }
-  window.showComplaintTrack=async function(code){
+  window.showComplaintTrack=async function(code,fallback){
     const text=String(code||'').trim();
     const title=document.getElementById('trackId');
     const summary=document.getElementById('trackSummary');
@@ -6979,6 +7009,13 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       }
     }catch(err){}
 
+    // A complaint of another person, followed from the hint: only the short
+    // open fields are known, so show those and skip replies and feedback.
+    let own=true;
+    if(!complaint&&fallback&&text){
+      own=false;
+      complaint={complaint_code:text,status:fallback.status||'Pending',created_at:fallback.created_at||'',category:fallback.category||'',ward:fallback.ward||'',address:'',evidence_urls:[],status_history:[]};
+    }
     if(!complaint){
       if(summary)summary.innerHTML='<p class="complaint-empty">Complaint details not found.</p>';
       return;
@@ -6986,6 +7023,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     if(summary)summary.innerHTML=trackSummaryHtml(complaint);
     if(timeline)timeline.innerHTML=timelineHtml(complaint);
     if(box)box.innerHTML=evidenceHtml(complaint.evidence_urls||[],complaint.category||complaint.title||'');
+    if(!own)return;
     // Show officer replies and saved feedback under the evidence.
     try{
       const repliesData=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(text)+'/replies');
@@ -11267,6 +11305,68 @@ body.guest .assistant,body.guest .ai-fab
 {
   display:none
 }
+/* B14: the quiet hint before a send. Same dark card as the rest of the form. */
+.ds-similar
+{
+  margin-top:14px;
+  padding:12px 14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-raised)
+}
+.ds-similar[hidden]
+{
+  display:none
+}
+.ds-similar-title
+{
+  margin:0 0 8px;
+  font-weight:600;
+  color:var(--ds-text)
+}
+.ds-similar-row
+{
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:2px 10px;
+  width:100%;
+  margin:0 0 8px;
+  padding:10px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-surface);
+  color:var(--ds-text);
+  text-align:left;
+  font:inherit;
+  cursor:pointer
+}
+.ds-similar-row:hover,.ds-similar-row:focus-visible
+{
+  border-color:var(--ds-primary)
+}
+.ds-similar-code
+{
+  font-weight:600
+}
+.ds-similar-date
+{
+  grid-column:1;
+  color:var(--ds-muted);
+  font-size:13px
+}
+.ds-similar-desc
+{
+  grid-column:1 / -1;
+  color:var(--ds-muted);
+  font-size:14px
+}
+.ds-similar-actions
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:4px
+}
 @media(max-width:900px)
 {
   .ds-wizard
@@ -12227,6 +12327,7 @@ body.ds-shell #userWardMap .ward-label
     backBtn.hidden=step===0;
     nextBtn.hidden=step===2;
     submitBtn.hidden=step!==2;
+    if(window.mccSimilar&&window.mccSimilar.hide)window.mccSimilar.hide();
     // Move focus to the new step so keyboard and screen reader users follow.
     const heading=steps[step].querySelector('h2,label,input');
     if(heading&&heading.focus)heading.focus({preventScroll:true});
@@ -12393,6 +12494,96 @@ body.ds-shell #userWardMap .ward-label
     cards.forEach(c=>c.setAttribute('aria-checked','false'));
     ['dsCategoryError','dsWardError','dsAddressError','dsDescError','dsPhotoError'].forEach(id=>error(id,''));
     setStep(0);
+  };
+  // B14: before a send, a quiet hint when an open complaint looks the same.
+  // The panel shows at most 3 short rows, sends nothing, and offers two
+  // choices: follow the open complaint, or send the new one anyway.
+  const simPanel=$('similarPanel'),simList=$('similarList');
+  let simRows=[];
+  function simEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function simStatusClass(v){const s=String(v||'').toLowerCase();return s==='resolved'?'resolved':s==='in progress'?'progress':'pending';}
+  function simDate(v){try{return window.dsDate?window.dsDate(v):String(v||'').slice(0,10);}catch(e){return String(v||'').slice(0,10);}}
+  function simHide(){
+    if(!simPanel)return;
+    simPanel.hidden=true;
+    if(simList)simList.innerHTML='';
+    simRows=[];
+    if(submitBtn&&step===2)submitBtn.hidden=false;
+  }
+  function simFollow(row){
+    if(!row)return;
+    simHide();
+    const m=document.getElementById('trackModal');
+    if(m)m.classList.add('open');
+    if(typeof window.showComplaintTrack==='function'){
+      window.showComplaintTrack(row.complaint_code,{
+        status:row.status||'Pending',
+        created_at:row.created_at,
+        description:row.description||'',
+        category:$('category').value,
+        ward:$('ward').value
+      });
+    }
+  }
+  function simShow(rows){
+    if(!simPanel)return;
+    simRows=(rows||[]).slice(0,3);
+    if(!simRows.length){simHide();return;}
+    simPanel.hidden=false;
+    if(submitBtn)submitBtn.hidden=true;
+    if(simList)simList.innerHTML=simRows.map((c,i)=>
+      '<button class="ds-similar-row" type="button" data-i="'+i+'" aria-label="Follow complaint '+simEsc(c.complaint_code)+'">'
+      +'<span class="ds-similar-code">'+simEsc(c.complaint_code)+'</span>'
+      +'<span class="status '+simStatusClass(c.status)+'">'+simEsc(c.status||'Pending')+'</span>'
+      +'<span class="ds-similar-date">'+simEsc(simDate(c.created_at))+'</span>'
+      +'<span class="ds-similar-desc">'+simEsc(c.description||'')+'</span>'
+      +'</button>').join('');
+    // Keep the whole panel above the sticky step bar on a phone.
+    try{
+      const act=document.querySelector('.ds-wizard-actions');
+      const barTop=act?act.getBoundingClientRect().top:window.innerHeight;
+      const delta=simPanel.getBoundingClientRect().bottom-(barTop-12);
+      if(delta>0)window.scrollBy(0,delta);
+    }catch(e){}
+  }
+  if(simList)simList.addEventListener('click',e=>{
+    const b=e.target.closest('.ds-similar-row');
+    if(b)simFollow(simRows[Number(b.dataset.i)]);
+  });
+  const simFollowBtn=$('similarFollow'),simSendBtn=$('similarSend');
+  if(simFollowBtn)simFollowBtn.addEventListener('click',()=>simFollow(simRows[0]));
+  if(simSendBtn)simSendBtn.addEventListener('click',()=>{
+    // Send mine anyway: do not ask again for this category and ward in this visit.
+    try{sessionStorage.setItem('mccSimilarSkip:'+$('category').value+'|'+$('ward').value,'1');}catch(e){}
+    simHide();
+    if(typeof window.mccSubmitComplaint==='function')window.mccSubmitComplaint();
+  });
+  // One short, silent read. It stops at 300 ms; any failure means "no hint",
+  // so the send goes on as before with no error.
+  window.mccSimilar={
+    skipped(){
+      try{return sessionStorage.getItem('mccSimilarSkip:'+$('category').value+'|'+$('ward').value)==='1';}catch(e){return false;}
+    },
+    lookup(){
+      return new Promise(resolve=>{
+        const category=$('category').value||'',ward=$('ward').value||'';
+        if(!category||!ward||(window.navigator&&window.navigator.onLine===false)){resolve([]);return;}
+        let done=false,ctrl=null;
+        const finish=rows=>{if(done)return;done=true;clearTimeout(timer);resolve(rows||[]);};
+        const timer=setTimeout(()=>{try{if(ctrl)ctrl.abort();}catch(e){}finish([]);},300);
+        try{ctrl=new AbortController();}catch(e){ctrl=null;}
+        const base=(typeof API_BASE==='string')?API_BASE:'';
+        const headers={};
+        const token=(window.municipalApi&&window.municipalApi.token)?window.municipalApi.token():'';
+        if(token)headers.Authorization='Bearer '+token;
+        fetch(base+'/api/complaints/similar?category='+encodeURIComponent(category)+'&ward='+encodeURIComponent(ward),{headers:headers,signal:ctrl?ctrl.signal:undefined,cache:'no-store'})
+          .then(res=>res.ok?res.json():null)
+          .then(data=>finish(data&&data.ok&&Array.isArray(data.complaints)?data.complaints:[]))
+          .catch(()=>finish([]));
+      });
+    },
+    show:simShow,
+    hide:simHide
   };
   const success=$('successModal');
   if(success){

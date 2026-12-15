@@ -549,6 +549,28 @@ app.get('/api/complaints', requireAuth, async (req, res, next) => {
   }
 });
 
+// Complaints that look the same, for the quiet hint shown before a send.
+// Same category, same ward, still open, made in the last 14 days. The answer
+// holds at most 3 short rows and no personal data. A signed-in user only.
+const similarQuerySchema = z.object({
+  category: z.enum(COMPLAINT_CATEGORIES, { errorMap: () => ({ message: 'Choose a valid category.' }) }),
+  ward: z.enum(COMPLAINT_WARDS, { errorMap: () => ({ message: 'Choose a valid ward.' }) })
+});
+
+app.get('/api/complaints/similar', requireAuth, async (req, res, next) => {
+  try {
+    const value = (key) => (typeof req.query[key] === 'string' ? req.query[key].trim() : '');
+    const result = similarQuerySchema.safeParse({ category: value('category'), ward: value('ward') });
+    if (!result.success) {
+      return res.status(400).json({ ok: false, error: result.error.issues[0].message });
+    }
+    const complaints = await db.similarComplaints(result.data);
+    res.status(200).json({ ok: true, complaints });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Filters for the admin complaint table. Every value is optional, so an empty
 // query string simply returns every complaint.
 const adminFilterSchema = z.object({

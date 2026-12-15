@@ -470,6 +470,28 @@ async function getComplaints({ email, role, status, ward } = {}) {
   return Promise.all(rows.map(publicComplaint));
 }
 
+// Complaints that look the same: same category, same ward, still open, made
+// in the last 14 days. Only the short fields the hint needs come back, so no
+// personal data leaves the database. At most 3 rows.
+async function similarComplaints({ category, ward, limit = 3 } = {}) {
+  if (!category || !ward) return [];
+  const rows = await all(`
+    SELECT complaint_code, status, created_at, description
+    FROM complaints
+    WHERE category = ? AND ward = ?
+      AND LOWER(COALESCE(status, 'Pending')) NOT IN ('resolved', 'closed', 'rejected')
+      AND created_at >= datetime('now', '-14 days')
+    ORDER BY created_at DESC, id DESC
+    LIMIT ?
+  `, [category, ward, Math.min(3, Math.max(1, Number(limit) || 3))]);
+  return rows.map((row) => ({
+    complaint_code: row.complaint_code,
+    status: row.status || 'Pending',
+    created_at: row.created_at,
+    description: String(row.description || '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  }));
+}
+
 // A complaint has no title of its own. The first line of the description works
 // as one and stays short enough for a table row.
 function complaintTitle(description) {
@@ -769,6 +791,7 @@ module.exports = {
   resetPasswordByEmail,
   createComplaint,
   getComplaints,
+  similarComplaints,
   adminComplaints,
   complaintTitle,
   updateComplaintStatus,
