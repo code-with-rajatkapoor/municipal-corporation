@@ -909,6 +909,34 @@ app.get('/api/admin/stats', requireAuth, requireRole('admin'), async (req, res, 
   }
 });
 
+// --- Month report (admin and officer) ---
+// Month is YYYY-MM; a missing month means the current month in India.
+const reportQuerySchema = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a month like 2026-12.').optional(),
+  ward: z.enum(COMPLAINT_WARDS, { errorMap: () => ({ message: 'Choose a valid ward.' }) }).optional()
+});
+
+app.get('/api/reports/summary', requireAuth, requireRole('admin', 'officer'), async (req, res, next) => {
+  try {
+    const raw = {};
+    for (const key of ['month', 'ward']) {
+      const value = typeof req.query[key] === 'string' ? req.query[key].trim() : '';
+      if (value) raw[key] = value;
+    }
+    const parsed = reportQuerySchema.safeParse(raw);
+    if (!parsed.success) {
+      return res.status(400).json({ ok: false, error: parsed.error.issues[0].message });
+    }
+    const month = parsed.data.month || new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit'
+    }).format(new Date());
+    const report = await db.getReportSummary({ month, ward: parsed.data.ward || null });
+    res.status(200).json({ ok: true, report });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Announcements (public read, admin write) ---
 app.get('/api/announcements', async (req, res, next) => {
   try {

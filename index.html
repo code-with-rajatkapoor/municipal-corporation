@@ -4901,6 +4901,15 @@ body:not(.officer-mode) #officerSectionBtn
        </table>
       </div>
      </div>
+     <!-- Reports tab (B17): sits right above the complaints list. -->
+     <div class="admin-tabs" id="adminTabs" role="tablist" aria-label="Admin views">
+      <button aria-controls="adminListPanel" aria-selected="true" class="admin-tab active" id="adminTabComplaints" role="tab" type="button">
+       Complaints
+      </button>
+      <button aria-controls="adminReportsPanel" aria-selected="false" class="admin-tab" id="adminTabReports" role="tab" type="button">
+       Reports
+      </button>
+     </div>
      <div class="ds-panel" id="adminListPanel">
       <div class="ds-panel-head">
        <h2>
@@ -5043,6 +5052,165 @@ body:not(.officer-mode) #officerSectionBtn
       </div>
       <!-- Hidden list kept for the shared loader. The table is the visible view. -->
       <div class="ds-hidden-field" id="adminComplaintList">
+      </div>
+     </div>
+     <div class="ds-panel report-hidden" id="adminReportsPanel">
+      <div class="ds-panel-head">
+       <h2>
+        Reports
+       </h2>
+       <span class="ds-muted">
+        Work in numbers by month and area
+       </span>
+      </div>
+      <div class="admin-filters report-filters">
+       <label class="ds-label" for="reportMonth">
+        Month
+       </label>
+       <input class="ds-input" id="reportMonth" type="month"/>
+       <label class="ds-label" for="reportWard">
+        Area
+       </label>
+       <select class="ds-input" id="reportWard">
+        <option value="">
+         Whole corporation
+        </option>
+        <option>Ward 12 — Civil Lines</option>
+        <option>Ward 8 — Swaroop Nagar</option>
+        <option>Ward 4 — Kidwai Nagar</option>
+        <option>Ward 17 — Kalyanpur</option>
+       </select>
+       <div class="admin-filter-actions">
+        <button class="ds-btn ds-btn--secondary" id="reportCsv" type="button">
+         Download CSV
+        </button>
+        <button class="ds-btn ds-btn--primary" id="reportPrint" type="button">
+         Print
+        </button>
+       </div>
+      </div>
+      <p class="ds-muted report-line" id="reportLine" role="status">
+       Loading report…
+      </p>
+      <div class="ds-stats report-totals">
+       <div class="ds-stat">
+        <div class="ds-stat-top">
+         <span>
+          Received
+         </span>
+         <i class="ds-dot">
+         </i>
+        </div>
+        <b class="ds-num" id="reportTotalReceived">
+         —
+        </b>
+       </div>
+       <div class="ds-stat">
+        <div class="ds-stat-top">
+         <span>
+          Still open
+         </span>
+         <i class="ds-dot pending">
+         </i>
+        </div>
+        <b class="ds-num" id="reportTotalOpen">
+         —
+        </b>
+       </div>
+       <div class="ds-stat">
+        <div class="ds-stat-top">
+         <span>
+          Resolved
+         </span>
+         <i class="ds-dot resolved">
+         </i>
+        </div>
+        <b class="ds-num" id="reportTotalResolved">
+         —
+        </b>
+       </div>
+       <div class="ds-stat">
+        <div class="ds-stat-top">
+         <span>
+          Late now
+         </span>
+         <i class="ds-dot late">
+         </i>
+        </div>
+        <b class="ds-num" id="reportTotalLate">
+         —
+        </b>
+       </div>
+       <div class="ds-stat">
+        <div class="ds-stat-top">
+         <span>
+          Avg days to close
+         </span>
+         <i class="ds-dot progress">
+         </i>
+        </div>
+        <b class="ds-num" id="reportTotalAvg">
+         —
+        </b>
+       </div>
+      </div>
+      <h3 class="report-h">
+       By category
+      </h3>
+      <div class="report-table-wrap">
+       <table class="report-table" id="reportCategoryTable">
+        <thead>
+         <tr>
+          <th>Category</th>
+          <th class="num">Received</th>
+          <th class="num">Open</th>
+          <th class="num">Resolved</th>
+          <th class="num">Late</th>
+          <th class="num">Avg days to close</th>
+         </tr>
+        </thead>
+        <tbody id="reportCategoryBody">
+         <tr><td class="report-empty-cell" colspan="6">Loading…</td></tr>
+        </tbody>
+       </table>
+      </div>
+      <h3 class="report-h">
+       By ward
+      </h3>
+      <div class="report-table-wrap">
+       <table class="report-table" id="reportWardTable">
+        <thead>
+         <tr>
+          <th>Ward</th>
+          <th class="num">Received</th>
+          <th class="num">Open</th>
+          <th class="num">Resolved</th>
+          <th class="num">Late</th>
+          <th class="num">Avg days to close</th>
+         </tr>
+        </thead>
+        <tbody id="reportWardBody">
+         <tr><td class="report-empty-cell" colspan="6">Loading…</td></tr>
+        </tbody>
+       </table>
+      </div>
+      <h3 class="report-h">
+       Top 5 oldest open
+      </h3>
+      <div class="report-table-wrap">
+       <table class="report-table report-table--small" id="reportOldestTable">
+        <thead>
+         <tr>
+          <th>Complaint code</th>
+          <th>Category</th>
+          <th>Ward</th>
+          <th class="num">Days late</th>
+         </tr>
+        </thead>
+        <tbody id="reportOldestBody">
+         <tr><td class="report-empty-cell" colspan="4">Loading…</td></tr>
+        </tbody>
+       </table>
       </div>
      </div>
      <div class="grid2">
@@ -15454,3 +15622,456 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   }
 }
   </style>
+  <style>
+/* Reports tab (B17). Tables scroll inside their own card, never the page. */
+.admin-tabs
+{
+  display:flex;
+  gap:8px;
+  margin:0 0 12px
+}
+.admin-tab
+{
+  flex:1;
+  min-height:44px;
+  padding:10px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-surface);
+  color:var(--ds-muted);
+  font:inherit;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer
+}
+.admin-tab.active
+{
+  border-color:var(--ds-primary);
+  background:var(--ds-primary-soft);
+  color:var(--ds-text)
+}
+.report-hidden
+{
+  display:none!important
+}
+.report-line
+{
+  margin:0 0 12px;
+  font-size:12px
+}
+/* One column at 390 px, so "Whole corporation" stays readable. */
+.report-filters
+{
+  grid-template-columns:1fr
+}
+.report-filters .ds-input
+{
+  width:100%
+}
+.report-table.report-table--empty
+{
+  min-width:0
+}
+.report-totals
+{
+  margin-bottom:18px
+}
+.report-h
+{
+  margin:18px 0 8px;
+  font-size:14px;
+  font-weight:700
+}
+/* The old light-mode heading colour is too dark on this card. */
+#adminReportsPanel .report-h
+{
+  color:var(--ds-text)
+}
+.report-table-wrap
+{
+  max-width:100%;
+  overflow-x:auto;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm)
+}
+.report-table
+{
+  width:100%;
+  min-width:580px;
+  border-collapse:collapse
+}
+.report-table--small
+{
+  min-width:440px
+}
+.report-table th
+{
+  padding:10px 12px;
+  background:var(--ds-raised);
+  color:var(--ds-muted);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  text-align:left;
+  white-space:nowrap
+}
+.report-table td
+{
+  padding:11px 12px;
+  border-top:1px solid var(--ds-border);
+  color:var(--ds-text);
+  font-size:12px
+}
+.report-table th.num,.report-table td.num
+{
+  text-align:right
+}
+.report-table td.report-empty-cell
+{
+  color:var(--ds-muted);
+  text-align:center;
+  padding:20px 12px
+}
+#reportPrintSheet
+{
+  display:none
+}
+/* Print sheet (B17): black text on white, only the report sheet on paper. */
+@media print
+{
+  body.report-printing *
+  {
+    visibility:hidden
+  }
+  body.report-printing #adminViewModal
+  {
+    display:none!important
+  }
+  body.report-printing #reportPrintSheet,
+  body.report-printing #reportPrintSheet *
+  {
+    visibility:visible
+  }
+  body.report-printing #reportPrintSheet
+  {
+    display:block!important;
+    position:absolute;
+    top:0;
+    left:0;
+    width:100%;
+    padding:0!important;
+    background:#fff!important;
+    color:#000!important;
+    font-family:Arial,Helvetica,sans-serif;
+    font-size:11px;
+    line-height:1.4
+  }
+  body.report-printing #reportPrintSheet h1
+  {
+    margin:0 0 2px;
+    color:#000;
+    font-size:18px
+  }
+  body.report-printing #reportPrintSheet .rp-sub
+  {
+    margin:0;
+    color:#000;
+    font-size:12px
+  }
+  body.report-printing #reportPrintSheet .rp-meta
+  {
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px 18px;
+    margin:10px 0 14px;
+    padding:6px 0;
+    border-top:1px solid #000;
+    border-bottom:1px solid #000;
+    color:#000;
+    font-size:11px
+  }
+  body.report-printing #reportPrintSheet h2
+  {
+    margin:14px 0 6px;
+    color:#000;
+    font-size:13px
+  }
+  body.report-printing #reportPrintSheet table
+  {
+    width:100%;
+    margin:0 0 8px;
+    border-collapse:collapse
+  }
+  body.report-printing #reportPrintSheet th,
+  body.report-printing #reportPrintSheet td
+  {
+    padding:4px 6px;
+    border:1px solid #666;
+    background:#fff!important;
+    color:#000!important;
+    font-size:11px;
+    text-align:left
+  }
+  body.report-printing #reportPrintSheet th
+  {
+    font-weight:700
+  }
+  body.report-printing #reportPrintSheet th.num,
+  body.report-printing #reportPrintSheet td.num
+  {
+    text-align:right
+  }
+  body.report-printing #reportPrintSheet tr
+  {
+    page-break-inside:avoid;
+    break-inside:avoid
+  }
+  @page
+  {
+    margin:14mm
+  }
+}
+  </style>
+  <div aria-hidden="true" id="reportPrintSheet"></div>
+  <script>
+  // Reports tab (B17). The admin picks a month and an area; the server does the
+  // counting and this script only draws the answer.
+  (function () {
+    var tabComplaints = document.getElementById('adminTabComplaints');
+    var tabReports = document.getElementById('adminTabReports');
+    var listPanel = document.getElementById('adminListPanel');
+    var reportsPanel = document.getElementById('adminReportsPanel');
+    if (!tabComplaints || !tabReports || !listPanel || !reportsPanel) return;
+    var monthInput = document.getElementById('reportMonth');
+    var wardInput = document.getElementById('reportWard');
+    var line = document.getElementById('reportLine');
+    var csvBtn = document.getElementById('reportCsv');
+    var printBtn = document.getElementById('reportPrint');
+    var printBox = document.getElementById('reportPrintSheet');
+    var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var state = { data: null };
+
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function apiBase() { return typeof API_BASE === 'string' ? API_BASE : ''; }
+    function token() { return window.municipalApi && window.municipalApi.token ? window.municipalApi.token() : ''; }
+    function istMonth() {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(new Date());
+    }
+    function monthLabel(ym) {
+      var p = String(ym || '').split('-');
+      var name = MONTHS[Number(p[1]) - 1];
+      return name ? name + ' ' + p[0] : String(ym || '');
+    }
+    function areaLabel(ward) { return ward || 'Whole corporation'; }
+    function indianDay(ymd) {
+      var p = String(ymd || '').split('-');
+      var name = SHORT_MONTHS[Number(p[1]) - 1];
+      return name ? Number(p[2]) + ' ' + name + ' ' + p[0] : String(ymd || '');
+    }
+    function whole(v) { return String(Number(v) || 0); }
+    function avgText(v) { return v === null || v === undefined ? '—' : Number(v).toFixed(1); }
+    function setText(id, value) { var el = document.getElementById(id); if (el) el.textContent = value; }
+    function setTable(tableId, bodyId, html, empty) {
+      var table = document.getElementById(tableId);
+      if (table) table.classList.toggle('report-table--empty', !!empty);
+      var body = document.getElementById(bodyId);
+      if (body) body.innerHTML = html;
+    }
+    function lateText(n) { var d = Number(n) || 0; return d === 1 ? '1 day' : d + ' days'; }
+
+    function query() {
+      var q = 'month=' + encodeURIComponent(monthInput.value);
+      if (wardInput.value) q += '&ward=' + encodeURIComponent(wardInput.value);
+      return q;
+    }
+
+    function statsRows(rows, emptyText) {
+      if (!rows.length) return '<tr><td class="report-empty-cell" colspan="6">' + esc(emptyText) + '</td></tr>';
+      return rows.map(function (row) {
+        return '<tr><td>' + esc(row.name) + '</td>'
+          + '<td class="num">' + whole(row.received) + '</td>'
+          + '<td class="num">' + whole(row.open) + '</td>'
+          + '<td class="num">' + whole(row.resolved) + '</td>'
+          + '<td class="num">' + whole(row.late) + '</td>'
+          + '<td class="num">' + avgText(row.avgResolveDays) + '</td></tr>';
+      }).join('');
+    }
+
+    function draw() {
+      var d = state.data;
+      if (!d) {
+        ['reportTotalReceived', 'reportTotalOpen', 'reportTotalResolved', 'reportTotalLate', 'reportTotalAvg'].forEach(function (id) { setText(id, '—'); });
+        var msg = '<tr><td class="report-empty-cell" colspan="6">' + esc(line.textContent || 'Could not load the report.') + '</td></tr>';
+        setTable('reportCategoryTable', 'reportCategoryBody', msg, true);
+        setTable('reportWardTable', 'reportWardBody', msg, true);
+        setTable('reportOldestTable', 'reportOldestBody', msg.replace('colspan="6"', 'colspan="4"'), true);
+        return;
+      }
+      var t = d.totals || {};
+      setText('reportTotalReceived', whole(t.received));
+      setText('reportTotalOpen', whole(t.open));
+      setText('reportTotalResolved', whole(t.resolved));
+      setText('reportTotalLate', whole(t.late));
+      setText('reportTotalAvg', avgText(t.avgResolveDays));
+      line.textContent = monthLabel(d.month) + ' · ' + areaLabel(d.ward) + ' · Made on ' + indianDay(d.generated_on);
+
+      var emptyText = 'No complaints in this month for this area.';
+      setTable('reportCategoryTable', 'reportCategoryBody', statsRows(d.byCategory || [], emptyText), !(d.byCategory || []).length);
+      setTable('reportWardTable', 'reportWardBody', statsRows(d.byWard || [], emptyText), !(d.byWard || []).length);
+      var open = d.oldestOpen || [];
+      // Codes only: the chase list never carries citizen details.
+      setTable('reportOldestTable', 'reportOldestBody', open.length ? open.map(function (row) {
+        return '<tr><td>' + esc(row.complaint_code) + '</td><td>' + esc(row.category) + '</td><td>' + esc(row.ward) + '</td><td class="num">' + whole(row.days_late) + '</td></tr>';
+      }).join('') : '<tr><td class="report-empty-cell" colspan="4">No open complaints in this month for this area.</td></tr>', !open.length);
+    }
+
+    async function load() {
+      if (!monthInput.value) monthInput.value = istMonth();
+      line.textContent = 'Loading report…';
+      try {
+        var res = await fetch(apiBase() + '/api/reports/summary?' + query(), {
+          headers: { Authorization: 'Bearer ' + token() }
+        });
+        var data = null;
+        try { data = await res.json(); } catch (e) {}
+        if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'Could not load the report.');
+        state.data = data.report;
+        draw();
+      } catch (err) {
+        state.data = null;
+        line.textContent = (err && err.message) || 'Could not load the report.';
+        draw();
+      }
+    }
+
+    function showReports(on) {
+      reportsPanel.classList.toggle('report-hidden', !on);
+      listPanel.classList.toggle('report-hidden', on);
+      tabReports.classList.toggle('active', on);
+      tabReports.setAttribute('aria-selected', on ? 'true' : 'false');
+      tabComplaints.classList.toggle('active', !on);
+      tabComplaints.setAttribute('aria-selected', on ? 'false' : 'true');
+      if (on) load();
+    }
+
+    tabReports.addEventListener('click', function () { showReports(true); });
+    tabComplaints.addEventListener('click', function () { showReports(false); });
+    [monthInput, wardInput].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('change', function () {
+        if (!monthInput.value) monthInput.value = istMonth();
+        if (!reportsPanel.classList.contains('report-hidden')) load();
+      });
+    });
+
+    // ----- CSV: one file, the three tables as sections -----
+    function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+    function csvLine(cells) { return cells.map(csvCell).join(','); }
+
+    function buildCsv(d) {
+      var t = d.totals || {};
+      var lines = [];
+      lines.push(csvLine(['Kanpur Municipal Corporation', 'Complaint report']));
+      lines.push(csvLine(['Month', monthLabel(d.month)]));
+      lines.push(csvLine(['Area', areaLabel(d.ward)]));
+      lines.push(csvLine(['Made on', indianDay(d.generated_on)]));
+      lines.push('');
+      lines.push(csvLine(['Totals']));
+      lines.push(csvLine(['Metric', 'Value']));
+      lines.push(csvLine(['Complaints received', whole(t.received)]));
+      lines.push(csvLine(['Still open', whole(t.open)]));
+      lines.push(csvLine(['Resolved', whole(t.resolved)]));
+      lines.push(csvLine(['Late now', whole(t.late)]));
+      lines.push(csvLine(['Average days to close', t.avgResolveDays == null ? '' : Number(t.avgResolveDays).toFixed(1)]));
+      lines.push('');
+      lines.push(csvLine(['By category']));
+      lines.push(csvLine(['Category', 'Received', 'Open', 'Resolved', 'Late', 'Average days to close']));
+      if ((d.byCategory || []).length) {
+        d.byCategory.forEach(function (r) {
+          lines.push(csvLine([r.name, whole(r.received), whole(r.open), whole(r.resolved), whole(r.late), r.avgResolveDays == null ? '' : Number(r.avgResolveDays).toFixed(1)]));
+        });
+      } else {
+        lines.push(csvLine(['No complaints in this month for this area']));
+      }
+      lines.push('');
+      lines.push(csvLine(['By ward']));
+      lines.push(csvLine(['Ward', 'Received', 'Open', 'Resolved', 'Late', 'Average days to close']));
+      if ((d.byWard || []).length) {
+        d.byWard.forEach(function (r) {
+          lines.push(csvLine([r.name, whole(r.received), whole(r.open), whole(r.resolved), whole(r.late), r.avgResolveDays == null ? '' : Number(r.avgResolveDays).toFixed(1)]));
+        });
+      } else {
+        lines.push(csvLine(['No complaints in this month for this area']));
+      }
+      lines.push('');
+      lines.push(csvLine(['Top 5 oldest open']));
+      lines.push(csvLine(['Complaint code', 'Category', 'Ward', 'Days late']));
+      if ((d.oldestOpen || []).length) {
+        d.oldestOpen.forEach(function (r) {
+          lines.push(csvLine([r.complaint_code, r.category, r.ward, whole(r.days_late)]));
+        });
+      } else {
+        lines.push(csvLine(['No open complaints in this month for this area']));
+      }
+      return '\ufeff' + lines.join('\r\n') + '\r\n';
+    }
+
+    function wardSlug(ward) {
+      var m = /Ward\s+(\d+)/i.exec(String(ward || ''));
+      return m ? 'ward-' + m[1] : 'all';
+    }
+
+    if (csvBtn) csvBtn.addEventListener('click', function () {
+      var d = state.data;
+      if (!d) return;
+      var blob = new Blob([buildCsv(d)], { type: 'text/csv;charset=utf-8' });
+      var href = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = href;
+      a.download = 'report-' + String(d.month || '') + '-' + wardSlug(d.ward) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(href); }, 4000);
+      if (typeof toast === 'function') toast('Report CSV downloaded.');
+    });
+
+    // ----- Print: a clean black-on-white sheet with the same figures -----
+    function buildSheet(d) {
+      var t = d.totals || {};
+      var parts = [];
+      parts.push('<h1>Kanpur Municipal Corporation</h1>');
+      parts.push('<p class="rp-sub">Complaint report</p>');
+      parts.push('<div class="rp-meta"><span>Month: ' + esc(monthLabel(d.month)) + '</span><span>Area: ' + esc(areaLabel(d.ward)) + '</span><span>Made on: ' + esc(indianDay(d.generated_on)) + '</span></div>');
+      parts.push('<h2>Totals</h2>');
+      parts.push('<table><thead><tr><th>Complaints received</th><th>Still open</th><th>Resolved</th><th>Late now</th><th>Avg days to close</th></tr></thead><tbody><tr>'
+        + '<td>' + whole(t.received) + '</td><td>' + whole(t.open) + '</td><td>' + whole(t.resolved) + '</td><td>' + whole(t.late) + '</td><td>' + avgText(t.avgResolveDays) + '</td></tr></tbody></table>');
+      parts.push('<h2>By category</h2>');
+      parts.push('<table><thead><tr><th>Category</th><th class="num">Received</th><th class="num">Open</th><th class="num">Resolved</th><th class="num">Late</th><th class="num">Avg days to close</th></tr></thead><tbody>'
+        + statsRows(d.byCategory || [], 'No complaints in this month for this area.') + '</tbody></table>');
+      parts.push('<h2>By ward</h2>');
+      parts.push('<table><thead><tr><th>Ward</th><th class="num">Received</th><th class="num">Open</th><th class="num">Resolved</th><th class="num">Late</th><th class="num">Avg days to close</th></tr></thead><tbody>'
+        + statsRows(d.byWard || [], 'No complaints in this month for this area.') + '</tbody></table>');
+      parts.push('<h2>Top 5 oldest open</h2>');
+      parts.push('<table><thead><tr><th>Complaint code</th><th>Category</th><th>Ward</th><th class="num">Days late</th></tr></thead><tbody>'
+        + ((d.oldestOpen || []).length ? d.oldestOpen.map(function (r) {
+          return '<tr><td>' + esc(r.complaint_code) + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.ward) + '</td><td class="num">' + whole(r.days_late) + '</td></tr>';
+        }).join('') : '<tr><td colspan="4">No open complaints in this month for this area.</td></tr>') + '</tbody></table>');
+      return parts.join('');
+    }
+
+    if (printBtn) printBtn.addEventListener('click', function () {
+      if (!state.data) return;
+      if (printBox) printBox.innerHTML = buildSheet(state.data);
+      document.body.classList.add('report-printing');
+      window.print();
+      setTimeout(function () { document.body.classList.remove('report-printing'); }, 400);
+    });
+  })();
+  </script>

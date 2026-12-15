@@ -903,6 +903,101 @@ async function updateAnnouncement(id, { title, body, category, active }) {
   return get('SELECT * FROM announcements WHERE id = ?', [id]);
 }
 
+// ==========================================
+// 17. MONTH REPORT
+// ==========================================
+// Open means not solved yet: anything other than Resolved, Closed or Rejected.
+// Resolved counts the portal's Resolved status only.
+const REPORT_OPEN_SQL = "LOWER(COALESCE(c.status, 'pending')) NOT IN ('resolved', 'closed', 'rejected')";
+const REPORT_RESOLVED_SQL = "c.status = 'Resolved'";
+
+function reportMonthRange(month) {
+  const parts = String(month).split('-').map(Number);
+  const next = parts[1] === 12 ? (parts[0] + 1) + '-01' : parts[0] + '-' + String(parts[1] + 1).padStart(2, '0');
+  return [month + '-01', next + '-01'];
+}
+
+function istDay() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
+}
+
+// The report for one month, for the whole corporation or one ward. Every count
+// is a SQL aggregate; the browser only prints what it gets back.
+async function getReportSummary({ month, ward }) {
+  const range = reportMonthRange(month);
+  const where = ['c.created_at >= ?', 'c.created_at < ?'];
+  const params = [range[0], range[1]];
+  if (ward) { where.push('c.ward = ?'); params.push(ward); }
+  const whereSql = where.join(' AND ');
+  const closeDays = 'julianday(rh.resolved_at) - julianday(c.created_at)';
+  const aggSelect = `
+    COUNT(*) AS received,
+    SUM(CASE WHEN ${REPORT_OPEN_SQL} THEN 1 ELSE 0 END) AS open_count,
+    SUM(CASE WHEN ${REPORT_RESOLVED_SQL} THEN 1 ELSE 0 END) AS resolved_count,
+    SUM(CASE WHEN ${daysLateSql('c')} > 0 THEN 1 ELSE 0 END) AS late_count,
+    AVG(CASE WHEN ${REPORT_RESOLVED_SQL} THEN ${closeDays} END) AS avg_days`;
+  // A resolved complaint is timed to its first Resolved entry in the history.
+  const fromSql = `
+    FROM complaints c
+    LEFT JOIN (
+      SELECT complaint_id, MIN(created_at) AS resolved_at
+      FROM complaint_status_history
+      WHERE status = 'Resolved'
+      GROUP BY complaint_id
+    ) rh ON rh.complaint_id = c.id
+    WHERE ${whereSql}`;
+
+  const shape = (row) => ({
+    name: row.name,
+    received: Number(row.received) || 0,
+    open: Number(row.open_count) || 0,
+    resolved: Number(row.resolved_count) || 0,
+    late: Number(row.late_count) || 0,
+    avgResolveDays: row.avg_days === null || row.avg_days === undefined ? null : Math.round(Number(row.avg_days) * 10) / 10
+  });
+
+  const totalRow = (await get('SELECT ' + aggSelect + ' ' + fromSql, params)) || {};
+  const totals = shape(Object.assign({ name: '' }, totalRow));
+
+  const byCategory = (await all(
+    'SELECT COALESCE(NULLIF(c.category, \'\'), \'Other\') AS name, ' + aggSelect + ' ' + fromSql
+    + ' GROUP BY name ORDER BY received DESC, name ASC', params)).map(shape);
+  const byWard = (await all(
+    'SELECT COALESCE(NULLIF(c.ward, \'\'), \'Not given\') AS name, ' + aggSelect + ' ' + fromSql
+    + ' GROUP BY name ORDER BY received DESC, name ASC', params)).map(shape);
+
+  // Only what the office needs to chase: no names, phones or addresses.
+  const oldestOpen = (await all(`
+    SELECT c.complaint_code, c.category, c.ward, ${daysLateSql('c')} AS days_late
+    FROM complaints c
+    WHERE ${whereSql} AND ${REPORT_OPEN_SQL}
+    ORDER BY c.created_at ASC, c.id ASC
+    LIMIT 5`, params)).map((row) => ({
+      complaint_code: row.complaint_code,
+      category: row.category || 'Other',
+      ward: row.ward || 'Not given',
+      days_late: Number(row.days_late) || 0
+    }));
+
+  return {
+    month,
+    ward: ward || null,
+    generated_on: istDay(),
+    totals: {
+      received: totals.received,
+      open: totals.open,
+      resolved: totals.resolved,
+      late: totals.late,
+      avgResolveDays: totals.avgResolveDays
+    },
+    byCategory,
+    byWard,
+    oldestOpen
+  };
+}
+
 // A tiny async stand-in for the old prepare().get()/.all()/.run() calls in server.js.
 const db = {
   prepare(sql) {
@@ -940,6 +1035,7 @@ module.exports = {
   getPickups,
   deletePickup,
   getAdminStats,
+  getReportSummary,
   saveFile,
   getFile,
   getFileMeta,
