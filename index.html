@@ -5092,6 +5092,8 @@ body:not(.officer-mode) #officerSectionBtn
       <p class="ds-muted report-line" id="reportLine" role="status">
        Loading report…
       </p>
+      <p class="ds-muted report-dup-line" id="reportDupLine" role="status">
+      </p>
       <div class="ds-stats report-totals">
        <div class="ds-stat">
         <div class="ds-stat-top">
@@ -5165,12 +5167,13 @@ body:not(.officer-mode) #officerSectionBtn
           <th class="num">Received</th>
           <th class="num">Open</th>
           <th class="num">Resolved</th>
+          <th class="num">Duplicates</th>
           <th class="num">Late</th>
           <th class="num">Avg days to close</th>
          </tr>
         </thead>
         <tbody id="reportCategoryBody">
-         <tr><td class="report-empty-cell" colspan="6">Loading…</td></tr>
+         <tr><td class="report-empty-cell" colspan="7">Loading…</td></tr>
         </tbody>
        </table>
       </div>
@@ -5185,12 +5188,13 @@ body:not(.officer-mode) #officerSectionBtn
           <th class="num">Received</th>
           <th class="num">Open</th>
           <th class="num">Resolved</th>
+          <th class="num">Duplicates</th>
           <th class="num">Late</th>
           <th class="num">Avg days to close</th>
          </tr>
         </thead>
         <tbody id="reportWardBody">
-         <tr><td class="report-empty-cell" colspan="6">Loading…</td></tr>
+         <tr><td class="report-empty-cell" colspan="7">Loading…</td></tr>
         </tbody>
        </table>
       </div>
@@ -6146,6 +6150,39 @@ body:not(.officer-mode) #officerSectionBtn
     </div>
     <div class="oc-proof" id="ocProofBlock">
     </div>
+    <!-- Duplicate mark (B18): search the main complaint or take the mark off. -->
+    <div class="oc-dup" id="ocDuplicateBlock">
+     <div class="oc-dup-line" id="ocDuplicateLine">
+     </div>
+     <div class="oc-dup-actions">
+      <button class="ds-btn ds-btn--secondary" id="ocDupBtn" type="button">
+       Mark as duplicate
+      </button>
+      <button class="ds-btn ds-btn--secondary dup-hidden" id="ocDupRemoveBtn" type="button">
+       Remove duplicate mark
+      </button>
+     </div>
+     <div class="oc-dup-box dup-hidden" id="ocDupBox">
+      <label class="ds-label" for="ocDupSearch">
+       Find the main complaint
+      </label>
+      <input class="ds-input" id="ocDupSearch" placeholder="Complaint code or a few words" type="search"/>
+      <div class="oc-dup-results" id="ocDupResults">
+      </div>
+      <div class="oc-dup-confirm dup-hidden" id="ocDupConfirm">
+       <p id="ocDupConfirmText">
+       </p>
+       <div class="oc-dup-actions">
+        <button class="ds-btn ds-btn--primary" id="ocDupConfirmBtn" type="button">
+         Mark
+        </button>
+        <button class="ds-btn ds-btn--secondary" id="ocDupCancelBtn" type="button">
+         Cancel
+        </button>
+       </div>
+      </div>
+     </div>
+    </div>
     <div class="oc-status">
      <label for="ocStatus">
       Change status
@@ -6206,6 +6243,39 @@ body:not(.officer-mode) #officerSectionBtn
      </button>
     </div>
     <div id="avBody">
+    </div>
+    <!-- Duplicate mark (B18) for the admin sheet. It stays off the printout. -->
+    <div class="oc-dup" id="avDuplicateBlock">
+     <div class="oc-dup-line" id="avDupLine">
+     </div>
+     <div class="oc-dup-actions">
+      <button class="ds-btn ds-btn--secondary" id="avDupBtn" type="button">
+       Mark as duplicate
+      </button>
+      <button class="ds-btn ds-btn--secondary dup-hidden" id="avDupRemoveBtn" type="button">
+       Remove duplicate mark
+      </button>
+     </div>
+     <div class="oc-dup-box dup-hidden" id="avDupBox">
+      <label class="ds-label" for="avDupSearch">
+       Find the main complaint
+      </label>
+      <input class="ds-input" id="avDupSearch" placeholder="Complaint code or a few words" type="search"/>
+      <div class="oc-dup-results" id="avDupResults">
+      </div>
+      <div class="oc-dup-confirm dup-hidden" id="avDupConfirm">
+       <p id="avDupConfirmText">
+       </p>
+       <div class="oc-dup-actions">
+        <button class="ds-btn ds-btn--primary" id="avDupConfirmBtn" type="button">
+         Mark
+        </button>
+        <button class="ds-btn ds-btn--secondary" id="avDupCancelBtn" type="button">
+         Cancel
+        </button>
+       </div>
+      </div>
+     </div>
     </div>
     <div class="av-actions">
      <button class="ds-btn ds-btn--primary" id="avPrint" type="button">
@@ -7152,7 +7222,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       const state=label.toLowerCase()===current.toLowerCase()?'current':(last?'done':'future');
       const circle=state==='future'?'':(state==='done'?'✓':String(index+1));
       const text=last
-        ? esc(fmtDateTime(last.created_at)||'Time not recorded')+' • '+esc(last.changed_by||'System')
+        ? esc(fmtDateTime(last.created_at)||'Time not recorded')+' • '+esc(last.changed_by||'System')+(last.note?' • '+esc(last.note):'')
         : 'Not yet';
       // Work done photos of this entry, as small tiles with a date and a name.
       let proof='';
@@ -7197,9 +7267,20 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       ['Photos',files?String(files):'None']
     ].map(r=>'<div class="ds-track-cell"><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join('');
     const reply=c.officer_response?('<div class="ds-track-reply"><b>Official reply</b><p>'+esc(c.officer_response)+'</p></div>'):'';
+    // B18: a duplicate points to the main complaint; the main complaint says
+    // how many other citizens reported the same issue (a count only).
+    let duplicate='';
+    if(c.duplicate_of){
+      duplicate='<div class="ds-track-dup"><p>This report is the same issue as <b>'+esc(c.duplicate_of)+'</b>. The work is tracked there.</p>'
+        +'<button class="ds-btn ds-btn--secondary" data-open-main="'+esc(c.duplicate_of)+'" type="button">Open '+esc(c.duplicate_of)+'</button></div>';
+    }else if(Number(c.duplicate_count)>0){
+      const n=Number(c.duplicate_count);
+      duplicate='<p class="ds-track-dup-note">Also reported by '+n+' other '+(n===1?'citizen':'citizens')+'.</p>';
+    }
     return '<div class="ds-track-head"><p class="ds-track-cat">'+(ICONS[c.category]||'📄')+' '+esc(c.category||'Civic complaint')+'</p>'
       +'<span class="status '+statusClass(c.status||'Pending')+'">'+esc(c.status||'Pending')+'</span></div>'
       +(window.mccTarget?window.mccTarget(c):'')
+      +duplicate
       +'<div class="ds-track-grid">'+cells+'</div>'+reply;
   }
   window.showComplaintTrack=async function(code,fallback){
@@ -7230,12 +7311,14 @@ const desc=document.getElementById('description');desc.addEventListener('input',
     let own=true;
     if(!complaint&&fallback&&text){
       own=false;
-      complaint={complaint_code:text,status:fallback.status||'Pending',created_at:fallback.created_at||'',category:fallback.category||'',ward:fallback.ward||'',address:'',evidence_urls:[],status_history:[]};
+      complaint={complaint_code:text,status:fallback.status||'Pending',created_at:fallback.created_at||'',category:fallback.category||'',ward:fallback.ward||'',address:'',evidence_urls:[],status_history:[],
+        due_date:fallback.due_date||null,days_late:Number(fallback.days_late)||0,duplicate_count:Number(fallback.duplicate_count)||0};
     }
     if(!complaint){
       if(summary)summary.innerHTML='<p class="complaint-empty">Complaint details not found.</p>';
       return;
     }
+    window.__trackComplaint=complaint;
     if(summary)summary.innerHTML=trackSummaryHtml(complaint);
     if(timeline)timeline.innerHTML=timelineHtml(complaint,true);
     if(box)box.innerHTML=evidenceHtml(complaint.evidence_urls||[],complaint.category||complaint.title||'');
@@ -10923,6 +11006,7 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     }
     const wanted=STATUSES.find(s=>s.toLowerCase()===String(c.status||'').toLowerCase());
     document.getElementById('ocStatus').value=wanted||'Pending';
+    if(window.mccDuplicate)window.mccDuplicate.fill(c);
     document.getElementById('officerComplaintModal').classList.add('open');
     if(window.mccProof)window.mccProof.fill(document.getElementById('officerComplaintModal'));
   }
@@ -14325,7 +14409,8 @@ body.ds-shell #userWardMap .ward-label
   }
   #adminViewModal .eyebrow,
   .av-close,
-  .av-actions
+  .av-actions,
+  #avDuplicateBlock
   {
     display:none!important
   }
@@ -14469,7 +14554,8 @@ body.ds-shell #userWardMap .ward-label
       return;
     }
     tbody.innerHTML=shown.map(c=>'<tr>'
-      +'<td>'+esc(c.complaint_code)+(Number(c.days_late)>0?' <span class="admin-badge admin-badge--late">Late</span>':'')+'</td>'
+      +'<td>'+esc(c.complaint_code)+(Number(c.days_late)>0?' <span class="admin-badge admin-badge--late">Late</span>':'')
+        +(c.duplicate_of?'<br><span class="dup-of">Duplicate of '+esc(c.duplicate_of)+'</span>':'')+'</td>'
       +'<td>'+esc(c.title||'—')+'</td>'
       +'<td class="sub">'+esc(c.citizen_name||c.citizen_email||'—')+'</td>'
       +'<td class="sub">'+esc(c.ward||'—')+'</td>'
@@ -14565,6 +14651,7 @@ body.ds-shell #userWardMap .ward-label
       +'<div class="av-cell"><span>Phone</span><b>'+esc(c.citizen_phone||'—')+'</b></div>'
       +'</div>');
     if(c.due_date&&window.mccTarget)parts.push('<div class="av-target-line">'+window.mccTarget(c)+'</div>');
+    if(c.duplicate_of)parts.push('<div class="av-block"><h3>Duplicate</h3><p>Duplicate of '+esc(c.duplicate_of)+'</p></div>');
     parts.push('<div class="av-block"><h3>Address</h3><p>'+esc(c.address||'—')+'</p></div>');
     parts.push('<div class="av-block"><h3>Description</h3><p>'+esc(c.description||'—')+'</p></div>');
     if(history.length){
@@ -14584,6 +14671,7 @@ body.ds-shell #userWardMap .ward-label
       +'</div>');
     document.getElementById('avCode').textContent=c.complaint_code;
     document.getElementById('avBody').innerHTML=parts.join('');
+    if(window.mccDuplicate)window.mccDuplicate.fill(c);
     document.getElementById('adminViewModal').classList.add('open');
     if(window.mccProof)window.mccProof.fill(document.getElementById('adminViewModal'));
   }
@@ -14603,6 +14691,11 @@ body.ds-shell #userWardMap .ward-label
   // The shared loader calls this after a status change, so the page stays fresh.
   window.renderAdminTable=function(){
     if(isAdmin())load();
+  };
+  // B18: after a duplicate mark, redraw this sheet with the fresh complaint.
+  window.mccAdminSheet=function(code,complaint){
+    if(complaint)byCode[code]=complaint;
+    openSheet(code);
   };
   if(isAdmin())load();
 })();
@@ -15892,12 +15985,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     }
 
     function statsRows(rows, emptyText) {
-      if (!rows.length) return '<tr><td class="report-empty-cell" colspan="6">' + esc(emptyText) + '</td></tr>';
+      if (!rows.length) return '<tr><td class="report-empty-cell" colspan="7">' + esc(emptyText) + '</td></tr>';
       return rows.map(function (row) {
         return '<tr><td>' + esc(row.name) + '</td>'
           + '<td class="num">' + whole(row.received) + '</td>'
           + '<td class="num">' + whole(row.open) + '</td>'
           + '<td class="num">' + whole(row.resolved) + '</td>'
+          + '<td class="num">' + whole(row.duplicates) + '</td>'
           + '<td class="num">' + whole(row.late) + '</td>'
           + '<td class="num">' + avgText(row.avgResolveDays) + '</td></tr>';
       }).join('');
@@ -15907,10 +16001,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       var d = state.data;
       if (!d) {
         ['reportTotalReceived', 'reportTotalOpen', 'reportTotalResolved', 'reportTotalLate', 'reportTotalAvg'].forEach(function (id) { setText(id, '—'); });
-        var msg = '<tr><td class="report-empty-cell" colspan="6">' + esc(line.textContent || 'Could not load the report.') + '</td></tr>';
+        setText('reportDupLine', 'Duplicates: —');
+        var msg = '<tr><td class="report-empty-cell" colspan="7">' + esc(line.textContent || 'Could not load the report.') + '</td></tr>';
         setTable('reportCategoryTable', 'reportCategoryBody', msg, true);
         setTable('reportWardTable', 'reportWardBody', msg, true);
-        setTable('reportOldestTable', 'reportOldestBody', msg.replace('colspan="6"', 'colspan="4"'), true);
+        setTable('reportOldestTable', 'reportOldestBody', msg.replace('colspan="7"', 'colspan="4"'), true);
         return;
       }
       var t = d.totals || {};
@@ -15919,6 +16014,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       setText('reportTotalResolved', whole(t.resolved));
       setText('reportTotalLate', whole(t.late));
       setText('reportTotalAvg', avgText(t.avgResolveDays));
+      setText('reportDupLine', 'Duplicates: ' + whole(t.duplicates) + ' (counted apart from open and resolved)');
       line.textContent = monthLabel(d.month) + ' · ' + areaLabel(d.ward) + ' · Made on ' + indianDay(d.generated_on);
 
       var emptyText = 'No complaints in this month for this area.';
@@ -15987,24 +16083,25 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       lines.push(csvLine(['Complaints received', whole(t.received)]));
       lines.push(csvLine(['Still open', whole(t.open)]));
       lines.push(csvLine(['Resolved', whole(t.resolved)]));
+      lines.push(csvLine(['Duplicates', whole(t.duplicates)]));
       lines.push(csvLine(['Late now', whole(t.late)]));
       lines.push(csvLine(['Average days to close', t.avgResolveDays == null ? '' : Number(t.avgResolveDays).toFixed(1)]));
       lines.push('');
       lines.push(csvLine(['By category']));
-      lines.push(csvLine(['Category', 'Received', 'Open', 'Resolved', 'Late', 'Average days to close']));
+      lines.push(csvLine(['Category', 'Received', 'Open', 'Resolved', 'Duplicates', 'Late', 'Average days to close']));
       if ((d.byCategory || []).length) {
         d.byCategory.forEach(function (r) {
-          lines.push(csvLine([r.name, whole(r.received), whole(r.open), whole(r.resolved), whole(r.late), r.avgResolveDays == null ? '' : Number(r.avgResolveDays).toFixed(1)]));
+          lines.push(csvLine([r.name, whole(r.received), whole(r.open), whole(r.resolved), whole(r.duplicates), whole(r.late), r.avgResolveDays == null ? '' : Number(r.avgResolveDays).toFixed(1)]));
         });
       } else {
         lines.push(csvLine(['No complaints in this month for this area']));
       }
       lines.push('');
       lines.push(csvLine(['By ward']));
-      lines.push(csvLine(['Ward', 'Received', 'Open', 'Resolved', 'Late', 'Average days to close']));
+      lines.push(csvLine(['Ward', 'Received', 'Open', 'Resolved', 'Duplicates', 'Late', 'Average days to close']));
       if ((d.byWard || []).length) {
         d.byWard.forEach(function (r) {
-          lines.push(csvLine([r.name, whole(r.received), whole(r.open), whole(r.resolved), whole(r.late), r.avgResolveDays == null ? '' : Number(r.avgResolveDays).toFixed(1)]));
+          lines.push(csvLine([r.name, whole(r.received), whole(r.open), whole(r.resolved), whole(r.duplicates), whole(r.late), r.avgResolveDays == null ? '' : Number(r.avgResolveDays).toFixed(1)]));
         });
       } else {
         lines.push(csvLine(['No complaints in this month for this area']));
@@ -16050,13 +16147,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       parts.push('<p class="rp-sub">Complaint report</p>');
       parts.push('<div class="rp-meta"><span>Month: ' + esc(monthLabel(d.month)) + '</span><span>Area: ' + esc(areaLabel(d.ward)) + '</span><span>Made on: ' + esc(indianDay(d.generated_on)) + '</span></div>');
       parts.push('<h2>Totals</h2>');
-      parts.push('<table><thead><tr><th>Complaints received</th><th>Still open</th><th>Resolved</th><th>Late now</th><th>Avg days to close</th></tr></thead><tbody><tr>'
-        + '<td>' + whole(t.received) + '</td><td>' + whole(t.open) + '</td><td>' + whole(t.resolved) + '</td><td>' + whole(t.late) + '</td><td>' + avgText(t.avgResolveDays) + '</td></tr></tbody></table>');
+      parts.push('<table><thead><tr><th>Complaints received</th><th>Still open</th><th>Resolved</th><th>Duplicates</th><th>Late now</th><th>Avg days to close</th></tr></thead><tbody><tr>'
+        + '<td>' + whole(t.received) + '</td><td>' + whole(t.open) + '</td><td>' + whole(t.resolved) + '</td><td>' + whole(t.duplicates) + '</td><td>' + whole(t.late) + '</td><td>' + avgText(t.avgResolveDays) + '</td></tr></tbody></table>');
       parts.push('<h2>By category</h2>');
-      parts.push('<table><thead><tr><th>Category</th><th class="num">Received</th><th class="num">Open</th><th class="num">Resolved</th><th class="num">Late</th><th class="num">Avg days to close</th></tr></thead><tbody>'
+      parts.push('<table><thead><tr><th>Category</th><th class="num">Received</th><th class="num">Open</th><th class="num">Resolved</th><th class="num">Duplicates</th><th class="num">Late</th><th class="num">Avg days to close</th></tr></thead><tbody>'
         + statsRows(d.byCategory || [], 'No complaints in this month for this area.') + '</tbody></table>');
       parts.push('<h2>By ward</h2>');
-      parts.push('<table><thead><tr><th>Ward</th><th class="num">Received</th><th class="num">Open</th><th class="num">Resolved</th><th class="num">Late</th><th class="num">Avg days to close</th></tr></thead><tbody>'
+      parts.push('<table><thead><tr><th>Ward</th><th class="num">Received</th><th class="num">Open</th><th class="num">Resolved</th><th class="num">Duplicates</th><th class="num">Late</th><th class="num">Avg days to close</th></tr></thead><tbody>'
         + statsRows(d.byWard || [], 'No complaints in this month for this area.') + '</tbody></table>');
       parts.push('<h2>Top 5 oldest open</h2>');
       parts.push('<table><thead><tr><th>Complaint code</th><th>Category</th><th>Ward</th><th class="num">Days late</th></tr></thead><tbody>'
@@ -16072,6 +16169,299 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
       document.body.classList.add('report-printing');
       window.print();
       setTimeout(function () { document.body.classList.remove('report-printing'); }, 400);
+    });
+  })();
+  </script>
+  <style>
+/* Duplicate complaints (B18). */
+.dup-hidden
+{
+  display:none!important
+}
+.oc-dup
+{
+  margin:12px 0 0;
+  padding:12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.oc-dup-line
+{
+  margin:0 0 8px;
+  color:var(--ds-text);
+  font-size:13px;
+  line-height:1.45
+}
+.oc-dup-line:empty
+{
+  display:none
+}
+.oc-dup-actions
+{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap
+}
+.oc-dup-actions .ds-btn
+{
+  flex:1;
+  min-height:44px
+}
+.oc-dup-box
+{
+  margin-top:10px
+}
+.oc-dup-box .ds-label
+{
+  display:block;
+  margin:0 0 6px;
+  color:var(--ds-muted);
+  font-size:11px
+}
+.oc-dup-box .ds-input
+{
+  width:100%;
+  min-height:44px;
+  border:1px solid var(--ds-border);
+  background:var(--ds-surface);
+  color:var(--ds-text)
+}
+.oc-dup-results
+{
+  display:grid;
+  gap:6px;
+  margin-top:8px
+}
+.oc-dup-result
+{
+  display:block;
+  width:100%;
+  padding:9px 10px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-surface);
+  color:var(--ds-text);
+  font:inherit;
+  font-size:12px;
+  text-align:left;
+  cursor:pointer
+}
+.oc-dup-result b
+{
+  display:block;
+  font-size:12px
+}
+.oc-dup-result span
+{
+  color:var(--ds-muted);
+  font-size:11px
+}
+.oc-dup-confirm
+{
+  margin-top:10px;
+  padding:10px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-surface)
+}
+.oc-dup-confirm p
+{
+  margin:0 0 8px;
+  font-size:13px
+}
+/* The calm duplicate words on the citizen Track and the admin table. */
+.ds-track-dup
+{
+  margin:10px 0 0;
+  padding:10px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.ds-track-dup p
+{
+  margin:0 0 8px;
+  color:var(--ds-text);
+  font-size:13px;
+  line-height:1.45
+}
+.ds-track-dup .ds-btn
+{
+  min-height:40px
+}
+.ds-track-dup-note
+{
+  margin:8px 0 0;
+  color:var(--ds-info);
+  font-size:13px
+}
+.dup-of
+{
+  color:var(--ds-info);
+  font-size:11px;
+  font-weight:600
+}
+.report-dup-line
+{
+  margin:-4px 0 12px;
+  font-size:12px
+}
+  </style>
+  <script>
+  // Duplicate mark (B18). The officer sheet and the admin sheet share one block
+  // of controls: search the main complaint, confirm, or take the mark off.
+  (function () {
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function token() { return window.municipalApi && window.municipalApi.token ? window.municipalApi.token() : ''; }
+    function shortDate(v) {
+      if (!v) return '';
+      var d = new Date(String(v).includes('T') ? v : String(v).replace(' ', 'T') + 'Z');
+      if (isNaN(d.getTime())) return String(v).slice(0, 10);
+      return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+    }
+
+    function attach(ids, done) {
+      var box = document.getElementById(ids.box);
+      if (!box) return null;
+      var line = document.getElementById(ids.line);
+      var markBtn = document.getElementById(ids.mark);
+      var removeBtn = document.getElementById(ids.remove);
+      var search = document.getElementById(ids.search);
+      var results = document.getElementById(ids.results);
+      var confirmBox = document.getElementById(ids.confirm);
+      var confirmText = document.getElementById(ids.confirmText);
+      var confirmBtn = document.getElementById(ids.confirmBtn);
+      var cancelBtn = document.getElementById(ids.cancel);
+      var state = { code: '', pick: '', timer: null, seq: 0, busy: false };
+
+      function hideBox() {
+        box.classList.add('dup-hidden');
+        confirmBox.classList.add('dup-hidden');
+        results.innerHTML = '';
+        search.value = '';
+        state.pick = '';
+      }
+
+      function fill(c) {
+        state.code = c && c.complaint_code ? c.complaint_code : '';
+        var isDup = !!(c && c.duplicate_of);
+        var count = Number(c && c.duplicate_count) || 0;
+        var parts = [];
+        if (isDup) parts.push('<span class="dup-of">Duplicate of ' + esc(c.duplicate_of) + '</span>');
+        if (count > 0) parts.push('Also reported by ' + count + ' other ' + (count === 1 ? 'citizen' : 'citizens') + '.');
+        line.innerHTML = parts.join('<br>');
+        markBtn.classList.toggle('dup-hidden', isDup);
+        removeBtn.classList.toggle('dup-hidden', !isDup);
+        hideBox();
+      }
+
+      async function lookup() {
+        var q = search.value.trim();
+        state.seq++;
+        var seq = state.seq;
+        if (q.length < 2) { results.innerHTML = ''; return; }
+        try {
+          var res = await fetch((typeof API_BASE === 'string' ? API_BASE : '') + '/api/complaints/lookup?q=' + encodeURIComponent(q), {
+            headers: { Authorization: 'Bearer ' + token() }
+          });
+          var data = await res.json();
+          if (seq !== state.seq) return; // a slower, older answer is not shown
+          var rows = (data && data.complaints) || [];
+          if (!rows.length) { results.innerHTML = '<p class="ds-hint">No complaint matches.</p>'; return; }
+          results.innerHTML = rows.map(function (r) {
+            return '<button class="oc-dup-result" data-pick="' + esc(r.complaint_code) + '" type="button">'
+              + '<b>' + esc(r.complaint_code) + ' · ' + esc(r.status) + '</b>'
+              + '<span>' + esc(r.category) + ' · ' + esc(r.ward) + ' · ' + esc(shortDate(r.created_at)) + '</span></button>';
+          }).join('');
+        } catch (err) {
+          results.innerHTML = '<p class="ds-hint">Could not search now. Try again.</p>';
+        }
+      }
+
+      async function send(method, body) {
+        if (state.busy) return;
+        state.busy = true;
+        confirmBtn.disabled = true;
+        markBtn.disabled = true;
+        removeBtn.disabled = true;
+        try {
+          var opt = { method: method };
+          if (body) opt.body = body;
+          var data = await window.municipalApi.request('/api/complaints/' + encodeURIComponent(state.code) + '/duplicate', opt);
+          var complaint = data && data.complaint;
+          if (complaint) {
+            done(complaint, method);
+            if (typeof toast === 'function') {
+              toast(method === 'DELETE' ? 'Duplicate mark removed' : 'Marked as a duplicate of ' + complaint.duplicate_of);
+            }
+          }
+        } catch (err) {
+          if (typeof toast === 'function') toast((err && err.message) || 'Could not save the duplicate mark.');
+        } finally {
+          state.busy = false;
+          confirmBtn.disabled = false;
+          markBtn.disabled = false;
+          removeBtn.disabled = false;
+        }
+      }
+
+      search.addEventListener('input', function () { clearTimeout(state.timer); state.timer = setTimeout(lookup, 250); });
+      results.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-pick]');
+        if (!btn) return;
+        state.pick = btn.getAttribute('data-pick');
+        confirmText.textContent = 'Mark ' + state.code + ' as a duplicate of ' + state.pick + '?';
+        confirmBox.classList.remove('dup-hidden');
+      });
+      markBtn.addEventListener('click', function () { box.classList.remove('dup-hidden'); search.focus(); });
+      // Cancel keeps the search list, so another result can be picked.
+      cancelBtn.addEventListener('click', function () {
+        confirmBox.classList.add('dup-hidden');
+        state.pick = '';
+      });
+      confirmBtn.addEventListener('click', function () { if (state.pick) send('POST', { of: state.pick }); });
+      removeBtn.addEventListener('click', function () { send('DELETE'); });
+      return { fill: fill };
+    }
+
+    var officerSheet = attach({
+      box: 'ocDupBox', line: 'ocDuplicateLine', mark: 'ocDupBtn', remove: 'ocDupRemoveBtn',
+      search: 'ocDupSearch', results: 'ocDupResults', confirm: 'ocDupConfirm',
+      confirmText: 'ocDupConfirmText', confirmBtn: 'ocDupConfirmBtn', cancel: 'ocDupCancelBtn'
+    }, function (complaint) {
+      if (typeof window.showOfficerDetail === 'function') window.showOfficerDetail(complaint);
+      if (typeof window.refreshOfficerAndAdmin === 'function') window.refreshOfficerAndAdmin();
+    });
+    var adminSheet = attach({
+      box: 'avDupBox', line: 'avDupLine', mark: 'avDupBtn', remove: 'avDupRemoveBtn',
+      search: 'avDupSearch', results: 'avDupResults', confirm: 'avDupConfirm',
+      confirmText: 'avDupConfirmText', confirmBtn: 'avDupConfirmBtn', cancel: 'avDupCancelBtn'
+    }, function (complaint) {
+      if (typeof window.mccAdminSheet === 'function') window.mccAdminSheet(complaint.complaint_code, complaint);
+      if (typeof window.refreshOfficerAndAdmin === 'function') window.refreshOfficerAndAdmin();
+    });
+
+    // Both blocks live in the page; fill each one with the same complaint.
+    window.mccDuplicate = {
+      fill: function (c) {
+        if (officerSheet) officerSheet.fill(c);
+        if (adminSheet) adminSheet.fill(c);
+      }
+    };
+
+    // The "Open MCC-..." button on the citizen Track jumps to the main complaint.
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-open-main]');
+      if (!btn) return;
+      var code = btn.getAttribute('data-open-main');
+      var cur = window.__trackComplaint;
+      var fb = cur && cur.duplicate_main ? cur.duplicate_main : null;
+      if (typeof window.showComplaintTrack === 'function') window.showComplaintTrack(code, fb);
     });
   })();
   </script>

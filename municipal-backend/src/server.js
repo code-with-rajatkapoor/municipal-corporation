@@ -755,6 +755,55 @@ app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'adm
   }
 });
 
+// --- Duplicate complaints (B18) ---
+// A complaint can be marked as a copy of one main complaint, and the mark can
+// be taken off again. Both are for officers and admins only.
+const duplicateSchema = z.object({
+  of: z.string().trim().min(3, 'Choose the complaint it copies.').max(40, 'Complaint code is too long.')
+});
+
+// Search for the main complaint: a code or a few words, at most five results.
+app.get('/api/complaints/lookup', requireAuth, requireRole('officer', 'admin'), async (req, res, next) => {
+  try {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    const complaints = await db.searchComplaints(q, 5);
+    res.status(200).json({ ok: true, complaints });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/complaints/:id/duplicate', requireAuth, requireRole('officer', 'admin'), validate(duplicateSchema), async (req, res, next) => {
+  try {
+    const result = await db.markComplaintDuplicate({
+      code: req.params.id,
+      of: req.body.of,
+      changedBy: req.user.name || req.user.email
+    });
+    if (result.error) {
+      return res.status(result.status || 400).json({ ok: false, error: result.error });
+    }
+    res.status(200).json({ ok: true, complaint: result.complaint });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/complaints/:id/duplicate', requireAuth, requireRole('officer', 'admin'), async (req, res, next) => {
+  try {
+    const result = await db.removeComplaintDuplicate({
+      code: req.params.id,
+      changedBy: req.user.name || req.user.email
+    });
+    if (result.error) {
+      return res.status(result.status || 400).json({ ok: false, error: result.error });
+    }
+    res.status(200).json({ ok: true, complaint: result.complaint });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Pickups Routes ---
 app.post('/api/pickups', requireAuth, upload.single('photo'), validate(pickupSchema), async (req, res, next) => {
   try {

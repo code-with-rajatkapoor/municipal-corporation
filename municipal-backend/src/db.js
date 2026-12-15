@@ -196,6 +196,16 @@ async function initDatabase() {
     await client.execute('ALTER TABLE complaint_status_history ADD COLUMN proof_urls TEXT');
   }
 
+  // Duplicate marks (B18): the code of the complaint a complaint copies, and a
+  // short note on a status history entry that needs one.
+  if (!complaintColumns.includes('duplicate_of')) {
+    await client.execute('ALTER TABLE complaints ADD COLUMN duplicate_of TEXT');
+  }
+  if (!historyColumns.includes('note')) {
+    await client.execute('ALTER TABLE complaint_status_history ADD COLUMN note TEXT');
+  }
+  await client.execute('CREATE INDEX IF NOT EXISTS idx_complaints_duplicate_of ON complaints(duplicate_of)');
+
   // Older database files do not have ward, department or active on users yet.
   const userColumns = (await all('PRAGMA table_info(users)')).map((column) => column.name);
   if (!userColumns.includes('ward')) {
@@ -409,7 +419,7 @@ async function getFileListCopy(id) {
 // Status changes are kept in complaint_status_history, oldest first.
 async function getStatusHistory(complaintId) {
   const rows = await all(`
-    SELECT status, changed_by, created_at, proof_urls
+    SELECT status, changed_by, created_at, proof_urls, note
     FROM complaint_status_history
     WHERE complaint_id = ?
     ORDER BY created_at ASC, id ASC
@@ -430,12 +440,12 @@ async function getStatusHistory(complaintId) {
 }
 
 // A status change may carry work done photos. They hang on its history entry.
-async function addStatusHistory(complaintId, status, changedBy, proofUrls) {
+async function addStatusHistory(complaintId, status, changedBy, proofUrls, note) {
   const proofs = Array.isArray(proofUrls) && proofUrls.length ? JSON.stringify(proofUrls) : null;
   const info = await run(`
-    INSERT INTO complaint_status_history (complaint_id, status, changed_by, proof_urls)
-    VALUES (?, ?, ?, ?)
-  `, [complaintId, status, changedBy || 'System', proofs]);
+    INSERT INTO complaint_status_history (complaint_id, status, changed_by, proof_urls, note)
+    VALUES (?, ?, ?, ?, ?)
+  `, [complaintId, status, changedBy || 'System', proofs, note || null]);
   return insertedId(info);
 }
 
@@ -501,6 +511,28 @@ function dueFields(createdAt, category, status) {
   return { target_days: targetDays, due_date: new Date(due).toISOString().slice(0, 10), days_late: daysLate };
 }
 
+// How many complaints were marked as copies of this one. A count only.
+async function duplicateCountFor(code) {
+  const row = await get('SELECT COUNT(*) AS count FROM complaints WHERE duplicate_of = ?', [code]);
+  return Number(row ? row.count : 0);
+}
+
+// The short public view of the complaint a duplicate copies, so a citizen can
+// open its Track even when that complaint belongs to someone else.
+async function duplicateMainFor(code) {
+  const row = await get('SELECT complaint_code, category, ward, status, created_at FROM complaints WHERE complaint_code = ?', [code]);
+  if (!row) return null;
+  return {
+    complaint_code: row.complaint_code,
+    category: row.category,
+    ward: row.ward,
+    status: row.status,
+    created_at: row.created_at,
+    duplicate_count: await duplicateCountFor(row.complaint_code),
+    ...dueFields(row.created_at, row.category, row.status)
+  };
+}
+
 // A complaint stores all evidence paths as a JSON list. The first path also goes
 // into evidence_url so older code still finds one file.
 async function publicComplaint(row) {
@@ -522,7 +554,10 @@ async function publicComplaint(row) {
     evidence_urls: urls,
     proof_urls: await getProofUrls(row.id),
     status_history: await getStatusHistory(row.id),
-    ...dueFields(row.created_at, row.category, row.status)
+    ...dueFields(row.created_at, row.category, row.status),
+    duplicate_of: row.duplicate_of || null,
+    duplicate_count: await duplicateCountFor(row.complaint_code),
+    duplicate_main: row.duplicate_of ? await duplicateMainFor(row.duplicate_of) : null
   };
 }
 
@@ -612,7 +647,8 @@ function complaintTitle(description) {
 function adminComplaintWhere({ q, status, ward, category, from, to, late }) {
   const clauses = [];
   const params = [];
-  if (late === '1' || late === 1 || late === true) { clauses.push(daysLateSql('c') + ' > 0'); }
+  // A duplicate is closed by its mark, so it is never late.
+  if (late === '1' || late === 1 || late === true) { clauses.push("COALESCE(c.duplicate_of, '') = '' AND " + daysLateSql('c') + ' > 0'); }
   if (status) { clauses.push('c.status = ?'); params.push(status); }
   if (ward) { clauses.push('c.ward = ?'); params.push(ward); }
   if (category) { clauses.push('c.category = ?'); params.push(category); }
@@ -817,8 +853,9 @@ async function getAdminStats() {
     last7Days.push({ date: key, day: letters[d.getUTCDay()], count: dayMap.get(key) || 0 });
   }
 
-  // Complaints past their target date and not solved yet, counted in the database.
-  const lateRow = await get('SELECT COUNT(*) AS count FROM complaints c WHERE ' + daysLateSql('c') + ' > 0');
+  // Complaints past their target date and not solved yet, counted in the
+  // database. A duplicate is closed, so it is left out.
+  const lateRow = await get('SELECT COUNT(*) AS count FROM complaints c WHERE COALESCE(c.duplicate_of, \'\') = \'\' AND ' + daysLateSql('c') + ' > 0');
   const lateNow = Number(lateRow ? lateRow.count : 0);
 
   return { total, byStatus, byWard, byCategory, avgResolveDays, last7Days, lateNow };
@@ -904,12 +941,78 @@ async function updateAnnouncement(id, { title, body, category, active }) {
 }
 
 // ==========================================
+// 16b. DUPLICATE COMPLAINTS
+// ==========================================
+// A duplicate keeps the code of the complaint it copies. It takes the portal's
+// solved status at once, so open and late counts drop; the status it had before
+// is written on the history entry so nothing is lost.
+async function markComplaintDuplicate({ code, of, changedBy }) {
+  const target = await get('SELECT * FROM complaints WHERE complaint_code = ?', [code]);
+  if (!target) return { error: 'Complaint not found.', status: 404 };
+  const main = await get('SELECT * FROM complaints WHERE complaint_code = ?', [of]);
+  if (!main) return { error: 'The complaint to copy was not found.', status: 400 };
+  if (main.id === target.id) return { error: 'A complaint cannot be a duplicate of itself.', status: 400 };
+  if (main.duplicate_of) return { error: 'That complaint is itself a duplicate. Pick the main complaint.', status: 400 };
+  if (target.duplicate_of === main.complaint_code) return { error: 'Already marked as a duplicate of ' + main.complaint_code + '.', status: 400 };
+
+  const oldStatus = target.status || 'Pending';
+  await run("UPDATE complaints SET duplicate_of = ?, status = 'Resolved' WHERE id = ?", [main.complaint_code, target.id]);
+  await addStatusHistory(target.id, 'Resolved', changedBy || 'System', null,
+    'Duplicate of ' + main.complaint_code + '. Was ' + oldStatus + ' before the mark.');
+  return { complaint: await publicComplaint(await get('SELECT * FROM complaints WHERE id = ?', [target.id])) };
+}
+
+// Take the mark off: the complaint is open again and the old link stays in history.
+async function removeComplaintDuplicate({ code, changedBy }) {
+  const target = await get('SELECT * FROM complaints WHERE complaint_code = ?', [code]);
+  if (!target) return { error: 'Complaint not found.', status: 404 };
+  if (!target.duplicate_of) return { error: 'This complaint is not marked as a duplicate.', status: 400 };
+
+  const was = target.duplicate_of;
+  await run("UPDATE complaints SET duplicate_of = NULL, status = 'Pending' WHERE id = ?", [target.id]);
+  await addStatusHistory(target.id, 'Pending', changedBy || 'System', null,
+    'Duplicate mark removed. Was a duplicate of ' + was + ' and is open again.');
+  return { complaint: await publicComplaint(await get('SELECT * FROM complaints WHERE id = ?', [target.id])) };
+}
+
+// Up to five complaints for the "mark as duplicate" search. The main complaint
+// is never itself a copy, so duplicates are left out.
+async function searchComplaints(q, limit = 5) {
+  const words = String(q || '').toLowerCase().trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!words.length) return [];
+  const params = [];
+  const clauses = words.map((word) => {
+    const like = '%' + word.replace(/[%_]/g, '') + '%';
+    params.push(like, like, like, like);
+    return "(LOWER(complaint_code) LIKE ? OR LOWER(description) LIKE ? OR LOWER(COALESCE(category, '')) LIKE ? OR LOWER(COALESCE(ward, '')) LIKE ?)";
+  });
+  params.push(Math.min(5, Math.max(1, Number(limit) || 5)));
+  const rows = await all(`
+    SELECT complaint_code, category, ward, created_at, status
+    FROM complaints
+    WHERE COALESCE(duplicate_of, '') = '' AND ${clauses.join(' AND ')}
+    ORDER BY created_at DESC, id DESC
+    LIMIT ?
+  `, params);
+  return rows.map((row) => ({
+    complaint_code: row.complaint_code,
+    category: row.category || 'Other',
+    ward: row.ward || 'Not given',
+    created_at: row.created_at,
+    status: row.status || 'Pending'
+  }));
+}
+
+// ==========================================
 // 17. MONTH REPORT
 // ==========================================
 // Open means not solved yet: anything other than Resolved, Closed or Rejected.
 // Resolved counts the portal's Resolved status only.
-const REPORT_OPEN_SQL = "LOWER(COALESCE(c.status, 'pending')) NOT IN ('resolved', 'closed', 'rejected')";
-const REPORT_RESOLVED_SQL = "c.status = 'Resolved'";
+// Duplicates are counted on their own line, so they never show up as open,
+// late or newly resolved work.
+const REPORT_DUPLICATE_SQL = "COALESCE(c.duplicate_of, '') <> ''";
+const REPORT_OPEN_SQL = "COALESCE(c.duplicate_of, '') = '' AND LOWER(COALESCE(c.status, 'pending')) NOT IN ('resolved', 'closed', 'rejected')";
+const REPORT_RESOLVED_SQL = "c.status = 'Resolved' AND COALESCE(c.duplicate_of, '') = ''";
 
 function reportMonthRange(month) {
   const parts = String(month).split('-').map(Number);
@@ -936,6 +1039,7 @@ async function getReportSummary({ month, ward }) {
     COUNT(*) AS received,
     SUM(CASE WHEN ${REPORT_OPEN_SQL} THEN 1 ELSE 0 END) AS open_count,
     SUM(CASE WHEN ${REPORT_RESOLVED_SQL} THEN 1 ELSE 0 END) AS resolved_count,
+    SUM(CASE WHEN ${REPORT_DUPLICATE_SQL} THEN 1 ELSE 0 END) AS duplicate_count,
     SUM(CASE WHEN ${daysLateSql('c')} > 0 THEN 1 ELSE 0 END) AS late_count,
     AVG(CASE WHEN ${REPORT_RESOLVED_SQL} THEN ${closeDays} END) AS avg_days`;
   // A resolved complaint is timed to its first Resolved entry in the history.
@@ -954,6 +1058,7 @@ async function getReportSummary({ month, ward }) {
     received: Number(row.received) || 0,
     open: Number(row.open_count) || 0,
     resolved: Number(row.resolved_count) || 0,
+    duplicates: Number(row.duplicate_count) || 0,
     late: Number(row.late_count) || 0,
     avgResolveDays: row.avg_days === null || row.avg_days === undefined ? null : Math.round(Number(row.avg_days) * 10) / 10
   });
@@ -989,6 +1094,7 @@ async function getReportSummary({ month, ward }) {
       received: totals.received,
       open: totals.open,
       resolved: totals.resolved,
+      duplicates: totals.duplicates,
       late: totals.late,
       avgResolveDays: totals.avgResolveDays
     },
@@ -1036,6 +1142,9 @@ module.exports = {
   deletePickup,
   getAdminStats,
   getReportSummary,
+  markComplaintDuplicate,
+  removeComplaintDuplicate,
+  searchComplaints,
   saveFile,
   getFile,
   getFileMeta,
