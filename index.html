@@ -5953,6 +5953,8 @@ body:not(.officer-mode) #officerSectionBtn
     </div>
     <div id="ocEvidence" class="oc-evidence">
     </div>
+    <div class="oc-proof" id="ocProofBlock">
+    </div>
     <div class="oc-status">
      <label for="ocStatus">
       Change status
@@ -5974,6 +5976,17 @@ body:not(.officer-mode) #officerSectionBtn
       Reply to citizen
      </label>
      <textarea id="ocReply" maxlength="400" placeholder="Write a short update for the citizen..." rows="3"></textarea>
+    </div>
+    <div class="oc-field" id="ocProofField">
+     <label for="ocProofInput">
+      Work done photos (up to 3)
+     </label>
+     <p class="ds-hint">
+      Show the work done. JPG, PNG or WEBP, 5 MB each. Saved with the new status.
+     </p>
+     <input accept="image/jpeg,image/png,image/webp" class="ds-file" id="ocProofInput" multiple="" type="file"/>
+     <div class="proof-pending" id="ocProofPending">
+     </div>
     </div>
     <div class="oc-actions">
      <button class="ds-btn ds-btn--primary" id="ocSave" type="button">
@@ -6931,7 +6944,7 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       +'<div class="track-row"><span>Current status</span><b class="track-status">'+esc(c.status||'Pending')+'</b></div>'
       +'</div>';
   }
-  function timelineHtml(c){
+  function timelineHtml(c,withProof){
     const history=Array.isArray(c.status_history)?c.status_history:[];
     const current=String(c.status||'Pending');
     if(!history.length){
@@ -6950,7 +6963,18 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       const text=last
         ? esc(fmtDateTime(last.created_at)||'Time not recorded')+' • '+esc(last.changed_by||'System')
         : 'Not yet';
-      return '<div class="step '+state+'"><div class="circle">'+circle+'</div><div><b>'+esc(label)+'</b><span>'+text+'</span></div></div>';
+      // Work done photos of this entry, as small tiles with a date and a name.
+      let proof='';
+      if(withProof&&window.mccProof){
+        const photos=[];
+        entries.forEach(entry=>{
+          (Array.isArray(entry.proof_urls)?entry.proof_urls:[]).forEach(u=>{
+            photos.push({url:u,when:fmtDateTime(entry.created_at)||'',who:entry.changed_by||''});
+          });
+        });
+        if(photos.length)proof='<div class="proof-tiles">'+photos.map(p=>window.mccProof.tile(p.url,p.when,p.who)).join('')+'</div>';
+      }
+      return '<div class="step '+state+'"><div class="circle">'+circle+'</div><div><b>'+esc(label)+'</b><span>'+text+'</span>'+proof+'</div></div>';
     });
     return steps.join('');
   }
@@ -7021,8 +7045,9 @@ const desc=document.getElementById('description');desc.addEventListener('input',
       return;
     }
     if(summary)summary.innerHTML=trackSummaryHtml(complaint);
-    if(timeline)timeline.innerHTML=timelineHtml(complaint);
+    if(timeline)timeline.innerHTML=timelineHtml(complaint,true);
     if(box)box.innerHTML=evidenceHtml(complaint.evidence_urls||[],complaint.category||complaint.title||'');
+    if(window.mccProof)window.mccProof.fill(document.getElementById('trackModal'));
     if(!own)return;
     // Show officer replies and saved feedback under the evidence.
     try{
@@ -9449,6 +9474,79 @@ body.officer-mode #emergencyNavBtn
 })();
   </script>
   <script>
+  // Work done photos (B15). Each one is private, so it comes with the login
+  // token and stays as a short-lived copy in the page. A tap opens the full one.
+  (function () {
+    var cache = {};
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function base() { return (typeof API_BASE === 'string') ? API_BASE : ''; }
+    function token() { return (window.municipalApi && window.municipalApi.token) ? window.municipalApi.token() : ''; }
+    function load(url) {
+      if (!url) return Promise.resolve('');
+      if (!cache[url]) {
+        var headers = {};
+        var t = token();
+        if (t) headers.Authorization = 'Bearer ' + t;
+        cache[url] = fetch(base() + url, { headers: headers })
+          .then(function (res) { return res.ok ? res.blob() : null; })
+          .then(function (b) { return b ? URL.createObjectURL(b) : ''; })
+          .catch(function () { return ''; });
+      }
+      return cache[url];
+    }
+    function fill(root) {
+      var box = root || document;
+      var imgs = [].slice.call(box.querySelectorAll('img[data-proof]'));
+      imgs.forEach(function (img) {
+        if (img.dataset.proofDone) return;
+        img.dataset.proofDone = '1';
+        load(img.dataset.proof).then(function (src) { if (src) img.src = src; });
+      });
+      return Promise.all(imgs.map(function (img) { return load(img.dataset.proof); }));
+    }
+    function openFull(url, alt) {
+      var box = document.getElementById('dsLightbox');
+      var big = document.getElementById('dsLightboxImg');
+      if (!box || !big || !url) return;
+      load(url).then(function (src) {
+        if (!src) return;
+        big.src = src;
+        big.alt = alt || 'Work done photo';
+        box.hidden = false;
+        var close = box.querySelector('.ds-lightbox-close');
+        if (close) close.focus({ preventScroll: true });
+      });
+    }
+    // One tile: the small copy, plus the full photo when it is tapped.
+    function tile(url, when, who) {
+      if (!url) return '';
+      var small = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'size=list';
+      var line = (when || who) ? '<span>' + esc(when || '') + (who ? (when ? ' • ' : '') + esc(who) : '') + '</span>' : '';
+      var say = 'Open work done photo' + ((when || who) ? ' (' + esc(when || '') + (who ? ' ' + esc(who) : '') + ')' : '');
+      return '<button type="button" class="proof-tile" data-proof-full="' + esc(url) + '" aria-label="' + say + '">'
+        + '<img alt="Work done photo" data-proof="' + esc(small) + '">' + line + '</button>';
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('.proof-tile') : null;
+      if (!t) return;
+      var url = t.getAttribute('data-proof-full');
+      if (!url) return;
+      e.preventDefault();
+      openFull(url, 'Work done photo');
+    });
+    window.mccProof = {
+      load: load,
+      fill: fill,
+      openFull: openFull,
+      tile: tile,
+      // Fill every tile under root, then call back. Used before the print view.
+      ready: function (root, cb) {
+        fill(root).then(function () { if (typeof cb === 'function') setTimeout(cb, 60); });
+      }
+    };
+  })();
+  </script>
+  <script>
   // The portal can go on the home screen. Chrome offers this through an event.
   // The hint shows once per visit, never covers a form, and can be closed for
   // good. If the browser has no offer, nothing shows and nothing is logged.
@@ -10604,9 +10702,17 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     document.getElementById('ocSummary').innerHTML=html.summary?html.summary(c):'';
     document.getElementById('ocTimeline').innerHTML=html.timeline?html.timeline(c):'';
     document.getElementById('ocEvidence').innerHTML=html.evidence?html.evidence(c.evidence_urls||[]):'';
+    const proofBox=document.getElementById('ocProofBlock');
+    if(proofBox){
+      const proofs=Array.isArray(c.proof_urls)?c.proof_urls:[];
+      proofBox.innerHTML='<b>Work done photos</b>'+(proofs.length&&window.mccProof
+        ?'<div class="proof-tiles">'+proofs.map(u=>window.mccProof.tile(u,'','')).join('')+'</div>'
+        :'<span class="ds-hint">No work done photo yet.</span>');
+    }
     const wanted=STATUSES.find(s=>s.toLowerCase()===String(c.status||'').toLowerCase());
     document.getElementById('ocStatus').value=wanted||'Pending';
     document.getElementById('officerComplaintModal').classList.add('open');
+    if(window.mccProof)window.mccProof.fill(document.getElementById('officerComplaintModal'));
   }
 
   // The detail window is reused after a save or a reply.
@@ -10629,7 +10735,20 @@ linear-gradient(135deg,#e5f2ed,#eef7fc 58%,#e9f3ea);
     const officerId=(typeof verifiedOfficerId!=='undefined'&&verifiedOfficerId)?verifiedOfficerId:null;
     btn.disabled=true;btn.textContent='Saving…';
     try{
-      const data=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(current.complaint_code)+'/status',{method:'PATCH',body:{status,officerName,officerId}});
+      const proofs=(typeof window.mccProofFiles==='function')?window.mccProofFiles():[];
+      let data;
+      if(proofs.length){
+        // Work done photos go with the new status in one call.
+        const form=new FormData();
+        form.append('status',status);
+        form.append('officerName',officerName||'Officer');
+        if(officerId)form.append('officerId',String(officerId));
+        proofs.forEach(f=>form.append('proof',f,f.name||'work-photo.jpg'));
+        data=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(current.complaint_code)+'/status',{method:'PATCH',formData:form});
+      }else{
+        data=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(current.complaint_code)+'/status',{method:'PATCH',body:{status,officerName,officerId}});
+      }
+      if(typeof window.mccProofClear==='function')window.mccProofClear();
       showDetail(data.complaint);
       await window.refreshOfficerAndAdmin();
       if(typeof toast==='function')toast('Status changed to '+status);
@@ -14017,6 +14136,18 @@ body.ds-shell #userWardMap .ward-label
     page-break-inside:avoid;
     break-inside:avoid
   }
+  .av-photos .proof-tile
+  {
+    width:auto;
+    border:1px solid #999!important;
+    background:#fff!important;
+    page-break-inside:avoid;
+    break-inside:avoid
+  }
+  .av-photos .proof-tile span
+  {
+    display:none
+  }
   .av-block,
   .av-cell,
   .av-history li
@@ -14218,9 +14349,14 @@ body.ds-shell #userWardMap .ward-label
     parts.push('<div class="av-block"><h3>Evidence photos</h3>'
       +(photos.length?'<div class="av-photos">'+photos.map(u=>'<img alt="Evidence photo" src="'+esc(u)+'">').join('')+'</div>':'<p>No photo.</p>')
       +'</div>');
+    const proofs=Array.isArray(c.proof_urls)?c.proof_urls:[];
+    parts.push('<div class="av-block"><h3>Work done photos</h3>'
+      +(proofs.length&&window.mccProof?'<div class="av-photos proof-photos">'+proofs.map(u=>window.mccProof.tile(u,'','')).join('')+'</div>':'<p>No photo.</p>')
+      +'</div>');
     document.getElementById('avCode').textContent=c.complaint_code;
     document.getElementById('avBody').innerHTML=parts.join('');
     document.getElementById('adminViewModal').classList.add('open');
+    if(window.mccProof)window.mccProof.fill(document.getElementById('adminViewModal'));
   }
 
   tbody.addEventListener('click',e=>{
@@ -14228,7 +14364,12 @@ body.ds-shell #userWardMap .ward-label
     if(btn)openSheet(btn.dataset.view);
   });
   const printBtn=document.getElementById('avPrint');
-  if(printBtn)printBtn.addEventListener('click',()=>window.print());
+  if(printBtn)printBtn.addEventListener('click',()=>{
+    // Make sure every work done photo is in the page before the print view opens.
+    const sheet=document.getElementById('adminViewModal');
+    if(window.mccProof&&window.mccProof.ready)window.mccProof.ready(sheet,()=>window.print());
+    else window.print();
+  });
 
   // The shared loader calls this after a status change, so the page stays fresh.
   window.renderAdminTable=function(){
@@ -14746,6 +14887,93 @@ body.ds-shell #userWardMap .ward-label
   font-size:13px;
   line-height:1.55
 }
+/* Work done photos (B15): small tiles under a status entry and on a sheet. */
+.oc-proof
+{
+  margin-top:12px;
+  padding:12px 14px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius);
+  background:var(--ds-surface)
+}
+.oc-proof b
+{
+  color:var(--ds-text);
+  font-size:14px
+}
+.proof-tiles,.proof-pending
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:8px
+}
+.proof-tile
+{
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  width:104px;
+  padding:0;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised);
+  color:var(--ds-muted);
+  font:inherit;
+  font-size:12px;
+  line-height:1.3;
+  text-align:left;
+  cursor:pointer;
+  overflow:hidden
+}
+.proof-tile img
+{
+  display:block;
+  width:100%;
+  height:76px;
+  object-fit:cover;
+  background:var(--ds-surface)
+}
+.proof-tile span
+{
+  padding:4px 6px 6px
+}
+.proof-tile:hover,.proof-tile:focus-visible
+{
+  border-color:var(--ds-primary)
+}
+.pending-tile
+{
+  cursor:default
+}
+.proof-remove
+{
+  display:block;
+  width:100%;
+  padding:4px 6px;
+  border:0;
+  border-top:1px solid var(--ds-border);
+  background:var(--ds-surface);
+  color:var(--ds-text);
+  font:inherit;
+  font-size:12px;
+  cursor:pointer
+}
+.proof-remove:hover,.proof-remove:focus-visible
+{
+  color:var(--ds-primary)
+}
+.av-photos .proof-tile
+{
+  width:auto;
+  cursor:pointer
+}
+.av-photos .proof-tile img
+{
+  height:auto;
+  max-height:260px;
+  object-fit:contain
+}
 @media(min-width:701px)
 {
   #officer .stats
@@ -14772,6 +15000,58 @@ body.ds-shell #userWardMap .ward-label
   const reply=document.getElementById('ocReply');
   const replyBtn=document.getElementById('ocReplyBtn');
 
+  // Work done photos the officer picked and may remove before the save.
+  const proofInput=document.getElementById('ocProofInput');
+  const proofPending=document.getElementById('ocProofPending');
+  let pendingProofs=[];
+  function drawPending(){
+    if(!proofPending)return;
+    proofPending.innerHTML=pendingProofs.map((item,i)=>
+      '<div class="proof-tile pending-tile">'
+      +'<img alt="Work done photo to save" src="'+item.url+'">'
+      +'<button class="proof-remove" type="button" data-remove="'+i+'">Remove</button>'
+      +'</div>').join('');
+  }
+  function clearPending(){
+    pendingProofs.forEach(item=>{try{URL.revokeObjectURL(item.url);}catch(e){}});
+    pendingProofs=[];
+    if(proofInput)proofInput.value='';
+    drawPending();
+  }
+  function addPending(files){
+    const list=Array.prototype.slice.call(files||[]);
+    let tooMany=false;
+    list.forEach(f=>{
+      const typeOk=/^image\/(jpeg|png|webp)$/i.test(f.type||'');
+      if(!typeOk){
+        if(typeof toast==='function')toast('That file is not a photo. Use a JPG, PNG or WEBP image.');
+        return;
+      }
+      // A file over 5 MB is refused here at once, in the same plain words.
+      if(f.size>5*1024*1024){
+        if(typeof toast==='function')toast('Each photo must be 5 MB or smaller. Please remove the big file and try again.');
+        return;
+      }
+      if(pendingProofs.length>=3){tooMany=true;return;}
+      pendingProofs.push({file:f,url:URL.createObjectURL(f)});
+    });
+    if(tooMany&&typeof toast==='function')toast('You can add up to 3 work done photos.');
+    drawPending();
+  }
+  if(proofInput)proofInput.addEventListener('change',()=>{addPending(proofInput.files);proofInput.value='';});
+  if(proofPending)proofPending.addEventListener('click',e=>{
+    const b=e.target.closest('[data-remove]');
+    if(!b)return;
+    const i=Number(b.dataset.remove);
+    const item=pendingProofs[i];
+    if(item){try{URL.revokeObjectURL(item.url);}catch(err){}}
+    pendingProofs.splice(i,1);
+    drawPending();
+  });
+  // The two save buttons in the sheet read this list.
+  window.mccProofFiles=function(){return pendingProofs.map(item=>item.file);};
+  window.mccProofClear=clearPending;
+
   function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function fmt(v){
     if(!v)return 'date not recorded';
@@ -14790,6 +15070,7 @@ body.ds-shell #userWardMap .ward-label
     const row=btn.closest('[data-code]');
     const code=row?row.dataset.code:'';
     const c=(window.__officerComplaints||[]).find(x=>x.complaint_code===code);
+    clearPending();
     if(!c||!citizen)return;
     citizen.innerHTML='<b>'+esc(c.citizen_email||'Citizen email not given')+'</b>'
       +'<span>'+esc(c.address||'Address not given')+' · '+esc(c.ward||'Ward not given')+'</span>'
@@ -14809,10 +15090,23 @@ body.ds-shell #userWardMap .ward-label
     const label=replyBtn.textContent;
     replyBtn.disabled=true;replyBtn.textContent='Sending…';
     try{
-      const data=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(c.complaint_code)+'/status',{
-        method:'PATCH',
-        body:{status,officerResponse:text,officerName,officerId}
-      });
+      const proofs=(typeof window.mccProofFiles==='function')?window.mccProofFiles():[];
+      let data;
+      if(proofs.length){
+        const form=new FormData();
+        form.append('status',status);
+        form.append('officerResponse',text);
+        form.append('officerName',officerName||'Officer');
+        if(officerId)form.append('officerId',String(officerId));
+        proofs.forEach(f=>form.append('proof',f,f.name||'work-photo.jpg'));
+        data=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(c.complaint_code)+'/status',{method:'PATCH',formData:form});
+      }else{
+        data=await window.municipalApi.request('/api/complaints/'+encodeURIComponent(c.complaint_code)+'/status',{
+          method:'PATCH',
+          body:{status,officerResponse:text,officerName,officerId}
+        });
+      }
+      if(typeof window.mccProofClear==='function')window.mccProofClear();
       if(window.showOfficerDetail)window.showOfficerDetail(data.complaint);
       if(reply)reply.value='';
       await window.refreshOfficerAndAdmin();

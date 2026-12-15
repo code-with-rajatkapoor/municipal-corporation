@@ -91,6 +91,7 @@ async function initDatabase() {
     complaint_id INTEGER NOT NULL,
     status TEXT NOT NULL,
     changed_by TEXT NOT NULL DEFAULT 'System',
+    proof_urls TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (complaint_id) REFERENCES complaints(id) ON DELETE CASCADE
   );
@@ -140,6 +141,7 @@ async function initDatabase() {
     pickup_id INTEGER,
     mime TEXT NOT NULL,
     bytes BLOB NOT NULL,
+    role TEXT DEFAULT 'evidence',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -180,6 +182,18 @@ async function initDatabase() {
   const pickupColumns = (await all('PRAGMA table_info(pickups)')).map((column) => column.name);
   if (!pickupColumns.includes('photo_url')) {
     await client.execute('ALTER TABLE pickups ADD COLUMN photo_url TEXT');
+  }
+
+  // Older database files have no role on a photo yet. Every old photo is evidence.
+  const fileColumns = (await all('PRAGMA table_info(files)')).map((column) => column.name);
+  if (!fileColumns.includes('role')) {
+    await client.execute("ALTER TABLE files ADD COLUMN role TEXT DEFAULT 'evidence'");
+  }
+
+  // Work done photos sit on the status history entry they were saved with.
+  const historyColumns = (await all('PRAGMA table_info(complaint_status_history)')).map((column) => column.name);
+  if (!historyColumns.includes('proof_urls')) {
+    await client.execute('ALTER TABLE complaint_status_history ADD COLUMN proof_urls TEXT');
   }
 
   // Older database files do not have ward, department or active on users yet.
@@ -349,12 +363,16 @@ async function bootstrapAdmin() {
 
 // --- File Helper Functions ---
 // Photos live in the database, so a free host can restart without losing them.
-async function saveFile({ complaintId, pickupId, mime, bytes, list }) {
-  const info = await run('INSERT INTO files (complaint_id, pickup_id, mime, bytes) VALUES (?, ?, ?, ?)', [
+async function saveFile({ complaintId, pickupId, mime, bytes, list, role }) {
+  // A photo is either citizen evidence (the default, also for old rows with no
+  // value) or the officer's work done proof.
+  const kind = role === 'proof' ? 'proof' : 'evidence';
+  const info = await run('INSERT INTO files (complaint_id, pickup_id, mime, bytes, role) VALUES (?, ?, ?, ?, ?)', [
     complaintId || null,
     pickupId || null,
     mime || 'application/octet-stream',
-    bytes
+    bytes,
+    kind
   ]);
   const id = insertedId(info);
   // The small copy is optional. An older photo has none, and the page then
@@ -373,6 +391,16 @@ async function getFile(id) {
   return get('SELECT id, mime, bytes FROM files WHERE id = ?', [id]);
 }
 
+// The kind of photo and, for a work done photo, who owns the complaint.
+async function getFileMeta(id) {
+  return get(`
+    SELECT f.id, f.complaint_id, COALESCE(f.role, 'evidence') AS role, c.citizen_email AS owner
+    FROM files f
+    LEFT JOIN complaints c ON c.id = f.complaint_id
+    WHERE f.id = ?
+  `, [id]);
+}
+
 async function getFileListCopy(id) {
   return get('SELECT file_id AS id, mime, bytes FROM file_list_copies WHERE file_id = ?', [id]);
 }
@@ -380,19 +408,41 @@ async function getFileListCopy(id) {
 // --- Complaint Helper Functions ---
 // Status changes are kept in complaint_status_history, oldest first.
 async function getStatusHistory(complaintId) {
-  return all(`
-    SELECT status, changed_by, created_at
+  const rows = await all(`
+    SELECT status, changed_by, created_at, proof_urls
     FROM complaint_status_history
     WHERE complaint_id = ?
     ORDER BY created_at ASC, id ASC
   `, [complaintId]);
+  return rows.map((row) => {
+    let proofs = [];
+    if (row.proof_urls) {
+      try {
+        const parsed = JSON.parse(row.proof_urls);
+        if (Array.isArray(parsed)) proofs = parsed.filter(Boolean);
+      } catch (err) {
+        proofs = [];
+      }
+    }
+    const { proof_urls, ...rest } = row;
+    return { ...rest, proof_urls: proofs };
+  });
 }
 
-async function addStatusHistory(complaintId, status, changedBy) {
-  await run(`
-    INSERT INTO complaint_status_history (complaint_id, status, changed_by)
-    VALUES (?, ?, ?)
-  `, [complaintId, status, changedBy || 'System']);
+// A status change may carry work done photos. They hang on its history entry.
+async function addStatusHistory(complaintId, status, changedBy, proofUrls) {
+  const proofs = Array.isArray(proofUrls) && proofUrls.length ? JSON.stringify(proofUrls) : null;
+  const info = await run(`
+    INSERT INTO complaint_status_history (complaint_id, status, changed_by, proof_urls)
+    VALUES (?, ?, ?, ?)
+  `, [complaintId, status, changedBy || 'System', proofs]);
+  return insertedId(info);
+}
+
+// The work done photos of one complaint, oldest first.
+async function getProofUrls(complaintId) {
+  const rows = await all("SELECT id FROM files WHERE complaint_id = ? AND COALESCE(role, 'evidence') = 'proof' ORDER BY id ASC", [complaintId]);
+  return rows.map((row) => '/api/files/' + row.id);
 }
 
 // A complaint stores all evidence paths as a JSON list. The first path also goes
@@ -414,6 +464,7 @@ async function publicComplaint(row) {
     ...rest,
     evidence_url: urls[0] || null,
     evidence_urls: urls,
+    proof_urls: await getProofUrls(row.id),
     status_history: await getStatusHistory(row.id)
   };
 }
@@ -569,7 +620,7 @@ async function adminComplaints(filters = {}) {
   };
 }
 
-async function updateComplaintStatus({ id, status, officerResponse, officerId, officerName }) {
+async function updateComplaintStatus({ id, status, officerResponse, officerId, officerName, proofFiles }) {
   const before = await get('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?', [id, id]);
   if (!before) return null;
 
@@ -581,10 +632,34 @@ async function updateComplaintStatus({ id, status, officerResponse, officerId, o
     WHERE id = ? OR complaint_code = ?
   `, [status || null, officerResponse || null, officerId || null, id, id]);
 
+  // Work done photos are saved as proof, with the same small list copy as the
+  // citizen photos. With no photo this is the same as before.
+  const proofs = Array.isArray(proofFiles) ? proofFiles.filter((file) => file && file.bytes) : [];
+  const paths = [];
+  for (const file of proofs) {
+    const fileId = await saveFile({ complaintId: before.id, mime: file.mime, bytes: file.bytes, list: file.list, role: 'proof' });
+    paths.push('/api/files/' + fileId);
+  }
+
   const changedTo = String(status || '').trim();
   const sameStatus = changedTo && changedTo.toLowerCase() === String(before.status || '').toLowerCase();
   if (changedTo && !sameStatus) {
-    await addStatusHistory(before.id, changedTo, officerName || officerId || 'System');
+    await addStatusHistory(before.id, changedTo, officerName || officerId || 'System', paths);
+  } else if (paths.length) {
+    // Same status: keep the work done photos with the last entry in the history.
+    const last = await get('SELECT id, proof_urls FROM complaint_status_history WHERE complaint_id = ? ORDER BY id DESC LIMIT 1', [before.id]);
+    if (last) {
+      let old = [];
+      try {
+        const parsed = JSON.parse(last.proof_urls || '[]');
+        if (Array.isArray(parsed)) old = parsed.filter(Boolean);
+      } catch (err) {
+        old = [];
+      }
+      await run('UPDATE complaint_status_history SET proof_urls = ? WHERE id = ?', [JSON.stringify(old.concat(paths)), last.id]);
+    } else {
+      await addStatusHistory(before.id, changedTo || before.status || 'Pending', officerName || officerId || 'System', paths);
+    }
   }
 
   return publicComplaint(await get('SELECT * FROM complaints WHERE id = ? OR complaint_code = ?', [id, id]));
@@ -801,6 +876,7 @@ module.exports = {
   getAdminStats,
   saveFile,
   getFile,
+  getFileMeta,
   getFileListCopy,
   getOfficers,
   createOfficer,

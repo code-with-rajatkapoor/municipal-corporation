@@ -217,6 +217,8 @@ const upload = multer({
 
 // Max number of evidence files on one complaint (default 5).
 const MAX_EVIDENCE_FILES = Number(process.env.MAX_EVIDENCE_FILES) > 0 ? Number(process.env.MAX_EVIDENCE_FILES) : 5;
+// Max number of work done photos on one status change.
+const MAX_PROOF_FILES = 3;
 
 // Categories and wards come from the form in index.html. Kept in one place here.
 const COMPLAINT_CATEGORIES = [
@@ -385,11 +387,38 @@ app.get('/api/health', (req, res) => {
 
 // --- Photo routes ---
 // Evidence and pickup photos are public, like the complaint code they belong to.
+// A work done photo is private: only the owner of the complaint, an officer or
+// an admin can read it.
 app.get('/api/files/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id < 1) {
       return res.status(404).json({ ok: false, error: 'File not found.' });
+    }
+    const meta = await db.getFileMeta(id);
+    if (!meta) {
+      return res.status(404).json({ ok: false, error: 'File not found.' });
+    }
+    const isProof = meta.role === 'proof';
+    if (isProof) {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader.trim();
+      let user = null;
+      if (token) {
+        try {
+          user = db.verifyToken(token);
+        } catch (err) {
+          user = null;
+        }
+      }
+      if (!user) {
+        return res.status(401).json({ ok: false, error: 'Please login again.' });
+      }
+      const staff = user.role === 'officer' || user.role === 'admin';
+      const owner = String(user.email || '').toLowerCase() === String(meta.owner || '').toLowerCase();
+      if (!staff && !owner) {
+        return res.status(403).json({ ok: false, error: 'You cannot view this photo.' });
+      }
     }
     // ?size=list asks for the small copy. An older photo has no small copy,
     // so the full photo is sent instead and the page still shows it.
@@ -401,7 +430,7 @@ app.get('/api/files/:id', async (req, res, next) => {
     }
     const body = Buffer.isBuffer(file.bytes) ? file.bytes : Buffer.from(file.bytes);
     res.set('Content-Type', file.mime || 'application/octet-stream');
-    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.set('Cache-Control', isProof ? 'private, max-age=31536000, immutable' : 'public, max-age=31536000, immutable');
     res.set('Content-Length', String(body.length));
     res.status(200).send(body);
   } catch (err) {
@@ -674,7 +703,7 @@ app.get('/api/complaints/admin/export.csv', requireAuth, requireRole('admin'), a
   }
 });
 
-app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'admin'), async (req, res, next) => {
+app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'admin'), upload.array('proof', MAX_PROOF_FILES), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status, officerResponse } = req.body;
@@ -684,13 +713,25 @@ app.patch('/api/complaints/:id/status', requireAuth, requireRole('officer', 'adm
       return res.status(400).json({ ok: false, error: 'Invalid status. Use Pending, In Progress, Resolved or Rejected.' });
     }
 
+    // Work done photos follow the same rules as the citizen photos: a real
+    // JPG, PNG or WEBP, at most 5 MB each, with a small copy for lists.
+    const proofFiles = [];
+    for (const file of req.files || []) {
+      const mime = imageKind(file.buffer);
+      if (!mime) {
+        return res.status(400).json({ ok: false, error: NOT_A_PHOTO });
+      }
+      proofFiles.push({ mime, bytes: file.buffer, list: await makeListCopy(file.buffer) });
+    }
+
     // Officer id and name come from the token, not the request body.
     const updated = await db.updateComplaintStatus({
       id,
       status,
       officerResponse,
       officerId: req.user.id,
-      officerName: req.user.name || req.user.email
+      officerName: req.user.name || req.user.email,
+      proofFiles
     });
     if (!updated) {
       return res.status(404).json({ ok: false, error: 'Complaint not found.' });
@@ -985,6 +1026,9 @@ app.use(async (err, req, res, next) => {
       });
     }
     if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+      if (err.field === 'proof') {
+        return res.status(400).json({ ok: false, error: `You can add up to ${MAX_PROOF_FILES} work done photos.` });
+      }
       return res.status(400).json({
         ok: false,
         error: `Use the "evidence" field and send at most ${MAX_EVIDENCE_FILES} files.`
