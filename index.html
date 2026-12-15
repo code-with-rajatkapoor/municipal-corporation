@@ -5000,10 +5000,59 @@ body:not(.officer-mode) #officerSectionBtn
         </button>
        </div>
       </div>
+      <!-- Bulk actions (B19): shown only while at least one row is ticked. -->
+      <div class="admin-bulk dup-hidden" id="adminBulkBar">
+       <span class="admin-bulk-count" id="adminBulkCount">
+        0 selected
+       </span>
+       <div class="admin-bulk-actions">
+        <button class="ds-btn ds-btn--secondary" id="adminBulkStatusBtn" type="button">
+         Change status
+        </button>
+        <button class="ds-btn ds-btn--secondary" id="adminBulkAssignBtn" type="button">
+         Assign officer
+        </button>
+       </div>
+       <div class="admin-bulk-step dup-hidden" id="adminBulkStep">
+        <p class="admin-bulk-confirm" id="adminBulkConfirm">
+        </p>
+        <div id="adminBulkStatusRow">
+         <label class="ds-label" for="adminBulkStatus">
+          New status
+         </label>
+         <select class="ds-input" id="adminBulkStatus">
+          <option>Pending</option>
+          <option>In Progress</option>
+          <option>Resolved</option>
+          <option>Rejected</option>
+         </select>
+        </div>
+        <div class="dup-hidden" id="adminBulkAssignRow">
+         <label class="ds-label" for="adminBulkOfficer">
+          Officer
+         </label>
+         <select class="ds-input" id="adminBulkOfficer">
+         </select>
+        </div>
+        <div class="admin-bulk-actions">
+         <button class="ds-btn ds-btn--primary" id="adminBulkGo" type="button">
+          Change
+         </button>
+         <button class="ds-btn ds-btn--secondary" id="adminBulkCancel" type="button">
+          Cancel
+         </button>
+        </div>
+       </div>
+      </div>
+      <p class="admin-bulk-note" id="adminBulkNote" role="status">
+      </p>
       <div class="admin-table-wrap">
        <table class="admin-table" id="adminTable">
         <thead>
          <tr>
+          <th class="admin-check">
+           <input aria-label="Select all on this page" id="adminSelectAll" type="checkbox"/>
+          </th>
           <th>
            Code
           </th>
@@ -5032,7 +5081,7 @@ body:not(.officer-mode) #officerSectionBtn
         </thead>
         <tbody>
          <tr>
-          <td colspan="8">
+          <td colspan="9">
            Loading complaints…
           </td>
          </tr>
@@ -14493,6 +14542,136 @@ body.ds-shell #userWardMap .ward-label
   let timer=null;
   let busy=false;
 
+  // B19: ticked rows for a bulk change. Codes stay ticked when the page changes.
+  const selected=new Set();
+  const bulkBar=document.getElementById('adminBulkBar');
+  const bulkCount=document.getElementById('adminBulkCount');
+  const bulkNote=document.getElementById('adminBulkNote');
+  const bulkStep=document.getElementById('adminBulkStep');
+  const bulkConfirm=document.getElementById('adminBulkConfirm');
+  const bulkStatusRow=document.getElementById('adminBulkStatusRow');
+  const bulkAssignRow=document.getElementById('adminBulkAssignRow');
+  const bulkStatus=document.getElementById('adminBulkStatus');
+  const bulkOfficer=document.getElementById('adminBulkOfficer');
+  const bulkGo=document.getElementById('adminBulkGo');
+  const selectAll=document.getElementById('adminSelectAll');
+  const bulkStatusBtn=document.getElementById('adminBulkStatusBtn');
+  const bulkAssignBtn=document.getElementById('adminBulkAssignBtn');
+  let bulkMode='';
+  let bulkBusy=false;
+
+  function bulkMessage(text){ if(bulkNote)bulkNote.textContent=text||''; }
+
+  function closeBulkStep(){
+    bulkMode='';
+    if(bulkStep)bulkStep.classList.add('dup-hidden');
+    if(bulkConfirm)bulkConfirm.textContent='';
+  }
+
+  function updateBulkBar(){
+    const n=selected.size;
+    if(bulkBar)bulkBar.classList.toggle('dup-hidden',n===0);
+    if(bulkCount)bulkCount.textContent=n+' selected';
+    const tooMany=n>50;
+    if(bulkStatusBtn)bulkStatusBtn.disabled=tooMany;
+    if(bulkAssignBtn)bulkAssignBtn.disabled=tooMany;
+    if(tooMany)bulkMessage('Choose 50 complaints or fewer.');
+    else if(bulkNote&&/^Choose 50/.test(bulkNote.textContent))bulkMessage('');
+    if(selectAll){
+      const codes=shown.map(c=>c.complaint_code);
+      const picked=codes.filter(code=>selected.has(code)).length;
+      selectAll.checked=codes.length>0&&picked===codes.length;
+      selectAll.indeterminate=picked>0&&picked<codes.length;
+    }
+    if(n===0)closeBulkStep();
+  }
+
+  function updateBulkConfirm(){
+    const n=selected.size;
+    if(!bulkConfirm)return;
+    if(bulkMode==='status'){
+      bulkConfirm.textContent='Change '+n+' complaint'+(n===1?'':'s')+' to '+bulkStatus.value+'?';
+    }else if(bulkMode==='assign'){
+      const opt=bulkOfficer.options[bulkOfficer.selectedIndex];
+      const name=opt?opt.textContent.trim():'';
+      bulkConfirm.textContent='Assign '+n+' complaint'+(n===1?'':'s')+(name?' to '+name:'')+'?';
+    }
+  }
+
+  async function loadBulkOfficers(){
+    if(!bulkOfficer||bulkOfficer.options.length)return;
+    try{
+      const data=await window.municipalApi.request('/api/admin/officers');
+      const rows=Array.isArray(data.officers)?data.officers:[];
+      bulkOfficer.innerHTML=rows.length
+        ?rows.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.name||o.email)+(o.ward?' — '+esc(o.ward):'')+'</option>').join('')
+        :'<option value="">No officer yet</option>';
+    }catch(err){
+      bulkOfficer.innerHTML='<option value="">Could not load officers</option>';
+    }
+    updateBulkConfirm();
+  }
+
+  function openBulkStep(mode){
+    const n=selected.size;
+    if(!n)return;
+    if(n>50){bulkMessage('Choose 50 complaints or fewer.');return;}
+    bulkMode=mode;
+    bulkStep.classList.remove('dup-hidden');
+    bulkStatusRow.classList.toggle('dup-hidden',mode!=='status');
+    bulkAssignRow.classList.toggle('dup-hidden',mode!=='assign');
+    bulkGo.textContent=mode==='status'?'Change':'Assign';
+    if(mode==='assign')loadBulkOfficers();
+    updateBulkConfirm();
+  }
+
+  async function sendBulk(){
+    if(bulkBusy||!bulkMode||!selected.size)return;
+    const ids=[...selected];
+    const n=ids.length;
+    const mode=bulkMode;
+    bulkBusy=true;
+    bulkGo.disabled=true;
+    try{
+      const path=mode==='status'?'/api/complaints/bulk/status':'/api/complaints/bulk/assign';
+      const body=mode==='status'?{ids,status:bulkStatus.value}:{ids,officerId:Number(bulkOfficer.value)};
+      const data=await window.municipalApi.request(path,{method:'POST',body});
+      const changed=Number(data.changed)||0;
+      const failed=Array.isArray(data.failed)?data.failed.length:0;
+      const verb=mode==='status'?'Changed ':'Assigned ';
+      if(!failed){
+        const what=mode==='status'?'to '+bulkStatus.value:'to '+(data.officer||'the officer');
+        bulkMessage(verb+changed+' complaint'+(changed===1?'':'s')+' '+what+'.');
+      }else{
+        bulkMessage(verb+changed+' of '+n+'. '+(failed===1?'One failed.':failed+' failed.'));
+      }
+      selected.clear();
+      closeBulkStep();
+      updateBulkBar();
+      await load();
+    }catch(err){
+      bulkMessage((err&&err.message)||'Could not change the complaints.');
+    }finally{
+      bulkBusy=false;
+      bulkGo.disabled=false;
+    }
+  }
+
+  if(selectAll)selectAll.addEventListener('change',()=>{
+    const codes=shown.map(c=>c.complaint_code);
+    if(selectAll.checked)codes.forEach(code=>selected.add(code));
+    else codes.forEach(code=>selected.delete(code));
+    draw();
+    updateBulkBar();
+  });
+  if(bulkStatus)bulkStatus.addEventListener('change',updateBulkConfirm);
+  if(bulkOfficer)bulkOfficer.addEventListener('change',updateBulkConfirm);
+  if(bulkStatusBtn)bulkStatusBtn.addEventListener('click',()=>openBulkStep('status'));
+  if(bulkAssignBtn)bulkAssignBtn.addEventListener('click',()=>openBulkStep('assign'));
+  if(bulkGo)bulkGo.addEventListener('click',sendBulk);
+  const bulkCancel=document.getElementById('adminBulkCancel');
+  if(bulkCancel)bulkCancel.addEventListener('click',closeBulkStep);
+
   function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function fmt(v){
     if(!v)return '—';
@@ -14550,10 +14729,12 @@ body.ds-shell #userWardMap .ward-label
     if(prev)prev.disabled=page<=1;
     if(next)next.disabled=page>=pages;
     if(!shown.length){
-      tbody.innerHTML='<tr><td class="empty-row" colspan="8">'+(total?'No complaint matches these filters.':'No complaints yet.')+'</td></tr>';
+      tbody.innerHTML='<tr><td class="empty-row" colspan="9">'+(total?'No complaint matches these filters.':'No complaints yet.')+'</td></tr>';
+      updateBulkBar();
       return;
     }
-    tbody.innerHTML=shown.map(c=>'<tr>'
+    tbody.innerHTML=shown.map(c=>'<tr data-code="'+esc(c.complaint_code)+'">'
+      +'<td class="admin-check"><input aria-label="Select '+esc(c.complaint_code)+'" class="admin-row-check" data-code="'+esc(c.complaint_code)+'" type="checkbox"'+(selected.has(c.complaint_code)?' checked':'')+'/></td>'
       +'<td>'+esc(c.complaint_code)+(Number(c.days_late)>0?' <span class="admin-badge admin-badge--late">Late</span>':'')
         +(c.duplicate_of?'<br><span class="dup-of">Duplicate of '+esc(c.duplicate_of)+'</span>':'')+'</td>'
       +'<td>'+esc(c.title||'—')+'</td>'
@@ -14564,6 +14745,7 @@ body.ds-shell #userWardMap .ward-label
       +'<td>'+badge(c.status)+'</td>'
       +'<td><button class="admin-view-btn" data-view="'+esc(c.complaint_code)+'" type="button">View</button></td>'
       +'</tr>').join('');
+    updateBulkBar();
   }
 
   async function load(){
@@ -14578,7 +14760,7 @@ body.ds-shell #userWardMap .ward-label
       shown.forEach(c=>{byCode[c.complaint_code]=c;});
       draw();
     }catch(err){
-      tbody.innerHTML='<tr><td class="empty-row" colspan="8">'+esc((err&&err.message)||'Could not load complaints.')+'</td></tr>';
+      tbody.innerHTML='<tr><td class="empty-row" colspan="9">'+esc((err&&err.message)||'Could not load complaints.')+'</td></tr>';
       if(count)count.textContent='Not loaded';
     }finally{
       busy=false;
@@ -14587,6 +14769,9 @@ body.ds-shell #userWardMap .ward-label
 
   function restart(){
     page=1;
+    selected.clear();
+    closeBulkStep();
+    bulkMessage('');
     load();
   }
 
@@ -14677,8 +14862,18 @@ body.ds-shell #userWardMap .ward-label
   }
 
   tbody.addEventListener('click',e=>{
+    const check=e.target.closest('.admin-row-check');
+    if(check){
+      if(check.checked)selected.add(check.dataset.code);
+      else selected.delete(check.dataset.code);
+      updateBulkBar();
+      return;
+    }
     const btn=e.target.closest('[data-view]');
-    if(btn)openSheet(btn.dataset.view);
+    if(btn){openSheet(btn.dataset.view);return;}
+    // A tap on the row itself opens the sheet, like the View button.
+    const row=e.target.closest('tr[data-code]');
+    if(row)openSheet(row.dataset.code);
   });
   const printBtn=document.getElementById('avPrint');
   if(printBtn)printBtn.addEventListener('click',()=>{
@@ -16465,3 +16660,93 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     });
   })();
   </script>
+  <style>
+/* Bulk actions (B19). The tick column stays narrow on a phone. */
+.admin-check
+{
+  width:38px;
+  padding:10px 6px!important
+}
+.admin-check input
+{
+  width:18px;
+  height:18px;
+  accent-color:var(--ds-primary);
+  cursor:pointer
+}
+.admin-bulk
+{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  margin:0 0 12px;
+  padding:10px 12px;
+  border:1px solid var(--ds-border);
+  border-radius:var(--ds-radius-sm);
+  background:var(--ds-raised)
+}
+.admin-bulk-count
+{
+  color:var(--ds-text);
+  font-size:13px;
+  font-weight:700
+}
+.admin-bulk-actions
+{
+  display:flex;
+  flex:1;
+  gap:8px;
+  min-width:0
+}
+.admin-bulk-actions .ds-btn
+{
+  flex:1;
+  min-height:40px;
+  padding:8px 10px;
+  font-size:12px
+}
+.admin-bulk-actions .ds-btn[disabled]
+{
+  opacity:.5
+}
+.admin-bulk-step
+{
+  flex-basis:100%;
+  margin-top:4px;
+  padding-top:10px;
+  border-top:1px solid var(--ds-border)
+}
+.admin-bulk-step .ds-label
+{
+  display:block;
+  margin:0 0 6px;
+  color:var(--ds-muted);
+  font-size:11px
+}
+.admin-bulk-step .ds-input
+{
+  width:100%;
+  min-height:44px;
+  margin:0 0 8px;
+  border:1px solid var(--ds-border);
+  background:var(--ds-surface);
+  color:var(--ds-text)
+}
+.admin-bulk-confirm
+{
+  margin:0 0 8px;
+  color:var(--ds-text);
+  font-size:13px
+}
+.admin-bulk-note
+{
+  margin:0 0 10px;
+  color:var(--ds-muted);
+  font-size:12px
+}
+.admin-bulk-note:empty
+{
+  display:none
+}
+  </style>

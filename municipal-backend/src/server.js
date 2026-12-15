@@ -804,6 +804,59 @@ app.delete('/api/complaints/:id/duplicate', requireAuth, requireRole('officer', 
   }
 });
 
+// --- Bulk changes (B19) ---
+// Up to 50 complaints in one go, for officers and admins. Each code is checked
+// on its own, so the answer can say how many went through.
+const bulkIdsSchema = z.object({
+  ids: z.array(z.string().trim().min(3, 'Choose at least one complaint.').max(40))
+    .min(1, 'Choose at least one complaint.')
+    .max(50, 'Choose 50 complaints or fewer.')
+});
+const bulkStatusSchema = bulkIdsSchema.extend({
+  status: z.enum(['Pending', 'In Progress', 'Resolved', 'Rejected'], { errorMap: () => ({ message: 'Choose a valid status.' }) })
+});
+const bulkAssignSchema = bulkIdsSchema.extend({
+  officerId: z.coerce.number().int().min(1, 'Choose an officer.')
+});
+
+// The schema message is enough for the form, but the list is long, so the
+// limit gets its own plain answer.
+function bulkLimit(req, res, next) {
+  if (Array.isArray(req.body && req.body.ids) && req.body.ids.length > 50) {
+    return res.status(400).json({ ok: false, error: 'Choose 50 complaints or fewer.' });
+  }
+  next();
+}
+
+app.post('/api/complaints/bulk/status', requireAuth, requireRole('officer', 'admin'), bulkLimit, validate(bulkStatusSchema), async (req, res, next) => {
+  try {
+    const result = await db.bulkChangeStatus({
+      codes: req.body.ids,
+      status: req.body.status,
+      changedBy: req.user.name || req.user.email
+    });
+    res.status(200).json({ ok: true, changed: result.changed.length, failed: result.failed, total: req.body.ids.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/complaints/bulk/assign', requireAuth, requireRole('officer', 'admin'), bulkLimit, validate(bulkAssignSchema), async (req, res, next) => {
+  try {
+    const result = await db.bulkAssignOfficer({
+      codes: req.body.ids,
+      officerId: req.body.officerId,
+      changedBy: req.user.name || req.user.email
+    });
+    if (result.error) {
+      return res.status(400).json({ ok: false, error: result.error });
+    }
+    res.status(200).json({ ok: true, changed: result.changed.length, failed: result.failed, total: req.body.ids.length, officer: result.officer });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Pickups Routes ---
 app.post('/api/pickups', requireAuth, upload.single('photo'), validate(pickupSchema), async (req, res, next) => {
   try {

@@ -1004,6 +1004,40 @@ async function searchComplaints(q, limit = 5) {
 }
 
 // ==========================================
+// 16c. BULK CHANGES
+// ==========================================
+// The admin table sends up to 50 complaint codes at a time. Each code is
+// checked on its own, so one bad code does not stop the rest.
+async function bulkChangeStatus({ codes, status, changedBy }) {
+  const changed = [];
+  const failed = [];
+  for (const code of codes) {
+    const row = await get('SELECT id FROM complaints WHERE complaint_code = ?', [code]);
+    if (!row) { failed.push(code); continue; }
+    await run('UPDATE complaints SET status = ? WHERE id = ?', [status, row.id]);
+    await addStatusHistory(row.id, status, changedBy, null, 'Bulk change by ' + changedBy + '.');
+    changed.push(code);
+  }
+  return { changed, failed };
+}
+
+async function bulkAssignOfficer({ codes, officerId, changedBy }) {
+  const officer = await get("SELECT id, name FROM users WHERE id = ? AND role = 'officer'", [officerId]);
+  if (!officer) return { error: 'Choose an officer.' };
+  const changed = [];
+  const failed = [];
+  for (const code of codes) {
+    const row = await get('SELECT id, status FROM complaints WHERE complaint_code = ?', [code]);
+    if (!row) { failed.push(code); continue; }
+    await run('UPDATE complaints SET officer_id = ? WHERE id = ?', [String(officer.id), row.id]);
+    // The status does not change here, but the timeline still records the hand-over.
+    await addStatusHistory(row.id, row.status || 'Pending', changedBy, null, 'Bulk change by ' + changedBy + '.');
+    changed.push(code);
+  }
+  return { changed, failed, officer: officer.name || 'the officer' };
+}
+
+// ==========================================
 // 17. MONTH REPORT
 // ==========================================
 // Open means not solved yet: anything other than Resolved, Closed or Rejected.
@@ -1144,6 +1178,8 @@ module.exports = {
   getReportSummary,
   markComplaintDuplicate,
   removeComplaintDuplicate,
+  bulkChangeStatus,
+  bulkAssignOfficer,
   searchComplaints,
   saveFile,
   getFile,
